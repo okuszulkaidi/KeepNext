@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KeepNext v11 — Prompt, Code & Media Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            oled: '#0a0a0c',
+            oledCard: '#141418',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+    body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Masonry Layout */
+    .masonry-grid { column-count: 2; column-gap: 12px; }
+    @media (min-width: 768px) { .masonry-grid { column-count: 3; column-gap: 16px; } }
+    @media (min-width: 1024px) { .masonry-grid { column-count: 4; column-gap: 16px; } }
+    @media (min-width: 1280px) { .masonry-grid { column-count: 5; column-gap: 16px; } }
+    .masonry-item { break-inside: avoid; margin-bottom: 12px; }
+    @media (min-width: 768px) { .masonry-item { margin-bottom: 16px; } }
+
+    .list-grid { display: flex; flex-direction: column; gap: 12px; max-width: 720px; margin: 0 auto; }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .card-hover { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.08); }
+    .dark .card-hover:hover { box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+
+    .line-clamp-8 { display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-oled dark:text-slate-100 min-h-screen pb-24 transition-colors duration-200">
+
+  <!-- TOP HEADER & SEARCH BAR -->
+  <header class="sticky top-0 z-30 bg-slate-50/90 dark:bg-oled/90 backdrop-blur-md px-3 pt-3 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
+    <div class="max-w-7xl mx-auto">
+      <div class="flex items-center gap-2 bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-full px-3 py-2 shadow-sm">
+        <button id="menuBtn" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+
+        <input id="searchInput" type="text" placeholder="Telusuri KeepNext (judul, prompt, tag)..."
+          class="flex-1 bg-transparent outline-none text-sm sm:text-base placeholder-slate-400 dark:placeholder-slate-500 min-w-0" />
+
+        <div id="syncBadge" class="hidden sm:flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="syncText">Live</span>
+        </div>
+
+        <button id="viewToggleBtn" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Ganti Tampilan">
+          <i data-lucide="layout-list" class="w-5 h-5"></i>
+        </button>
+
+        <button id="themeToggleBtn" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Dark / Light Mode">
+          <i data-lucide="moon" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- FILTER PILLS -->
+      <div id="filterBar" class="flex items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar pb-1"></div>
+    </div>
+  </header>
+
+  <!-- PULL TO REFRESH INDICATOR -->
+  <div id="ptrIndicator" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 pointer-events-none opacity-0 -translate-y-4 transition-all duration-200 flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+    <i id="ptrIcon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+    <span id="ptrText">Tarik untuk sinkronkan</span>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-4 pt-4">
+    <div id="sectionHeader" class="flex items-center justify-between mb-3 hidden">
+      <h2 id="sectionTitle" class="text-sm font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"></h2>
+      <button id="emptyTrashBtn" class="hidden text-xs font-medium text-rose-500 hover:underline">Kosongkan Sampah</button>
+    </div>
+
+    <!-- PINNED SECTION -->
+    <section id="pinnedSection" class="mb-6 hidden">
+      <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 px-1">
+        <i data-lucide="pin" class="w-3.5 h-3.5"></i> Dipasangi Pin
+      </div>
+      <div id="pinnedGrid" class="masonry-grid"></div>
+    </section>
+
+    <!-- OTHERS SECTION -->
+    <section id="othersSection">
+      <div id="othersLabel" class="hidden text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 px-1">
+        Lainnya
+      </div>
+      <div id="notesGrid" class="masonry-grid"></div>
+    </section>
+
+    <!-- EMPTY STATE -->
+    <div id="emptyState" class="hidden flex flex-col items-center justify-center py-20 text-center text-slate-400 dark:text-slate-500">
+      <i data-lucide="sticky-note" class="w-16 h-16 mb-3 opacity-30"></i>
+      <p class="text-base font-medium">Belum ada catatan di sini</p>
+      <p class="text-sm mt-1">Tekan tombol <b>+</b> di pojok kanan bawah untuk mulai membuat.</p>
+    </div>
+  </main>
+
+  <!-- FLOATING ACTION BUTTON (+) -->
+  <button id="fabAddBtn" class="fixed bottom-6 right-6 z-30 w-14 h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center transition transform active:scale-95">
+    <i data-lucide="plus" class="w-7 h-7"></i>
+  </button>
+
+  <!-- SIDEBAR DRAWER -->
+  <div id="drawerBackdrop" class="fixed inset-0 bg-black/40 z-40 hidden opacity-0 transition-opacity duration-200"></div>
+  <aside id="drawer" class="fixed top-0 left-0 bottom-0 w-72 bg-white dark:bg-oledCard z-50 transform -translate-x-full transition-transform duration-200 shadow-2xl flex flex-col">
+    <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow">K</div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight">KeepNext v11</h1>
+          <p class="text-[11px] text-slate-400">Firebase RTDB Live</p>
+        </div>
+      </div>
+      <button id="closeDrawerBtn" class="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <nav class="p-3 space-y-1 flex-1">
+      <button data-nav="notes" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+        <i data-lucide="lightbulb" class="w-4 h-4"></i> Catatan
+      </button>
+      <button data-nav="archive" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="archive" class="w-4 h-4"></i> Arsip
+      </button>
+      <button data-nav="trash" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+        <i data-lucide="trash-2" class="w-4 h-4"></i> Sampah
+      </button>
+
+      <div class="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800">
+        <p class="px-4 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Alat & Data</p>
+        <button id="exportJsonBtn" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="download" class="w-4 h-4"></i> Backup / Export JSON
+        </button>
+        <button id="forceSyncBtn" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i> Sinkronkan Sekarang
+        </button>
+      </div>
+    </nav>
+
+
+  </aside>
+
+  <!-- NOTE EDITOR MODAL -->
+  <div id="noteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4">
+    <div id="noteModalCard" class="w-full h-[100dvh] sm:h-auto sm:max-w-2xl sm:max-h-[92vh] bg-white dark:bg-oledCard rounded-none sm:rounded-3xl shadow-2xl sm:border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden transition-colors">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-black/5 dark:border-white/5">
+        <div class="flex items-center gap-1">
+          <button id="modalPinBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Pin catatan">
+            <i data-lucide="pin" class="w-4 h-4"></i>
+          </button>
+          <button id="modalLockBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Kunci / Read-Only">
+            <i data-lucide="unlock" class="w-4 h-4"></i>
+          </button>
+          <button id="modalArchiveBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Arsipkan">
+            <i data-lucide="archive" class="w-4 h-4"></i>
+          </button>
+          <button id="modalExportImgBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Export Kartu jadi PNG">
+            <i data-lucide="image-down" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <span id="lockNotice" class="hidden text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 mr-1">Terkunci</span>
+          <button id="closeModalBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
+        <input id="noteTitle" type="text" placeholder="Judul catatan..."
+          class="w-full bg-transparent text-xl font-bold outline-none placeholder-slate-400/80" />
+
+        <div id="modalImagesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 empty:hidden"></div>
+
+        <textarea id="noteContent" rows="1" placeholder="Tulis catatan..."
+          class="w-full bg-transparent text-base outline-none resize-none overflow-hidden leading-relaxed placeholder-slate-400/80 min-h-[45vh] sm:min-h-[260px]"></textarea>
+
+
+      </div>
+
+      <div class="px-4 py-3 border-t border-black/5 dark:border-white/5 flex flex-wrap items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.02]">
+        <div class="flex items-center gap-1.5">
+          <label class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition" title="Tambah Gambar (Bisa Banyak)">
+            <i data-lucide="image-plus" class="w-4 h-4"></i>
+            <input id="imageUploadInput" type="file" accept="image/*" multiple class="hidden" />
+          </label>
+          <div id="colorPalette" class="flex items-center gap-1.5 ml-1"></div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="modalDeleteBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus
+          </button>
+          <button id="modalCopyBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-black/5 dark:bg-white/10 hover:bg-black/10 transition flex items-center gap-1">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
+          </button>
+          <button id="saveNoteBtn" class="px-4 py-1.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow transition">
+            Simpan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMART VARIABLE PROMPT MODAL -->
+  <div id="varModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-indigo-500"></i> Isi Variabel Prompt
+        </h3>
+        <button id="closeVarModal" class="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="varInputsContainer" class="space-y-3 mb-4"></div>
+      <button id="confirmVarCopyBtn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow">
+        Ganti & Salin ke Clipboard
+      </button>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX PREVIEW GAMBAR -->
+  <div id="lightbox" style="background-color: rgba(0, 0, 0, 0.92);" class="fixed inset-0 z-[70] hidden flex-col items-center justify-center p-4 backdrop-blur-sm">
+    <button id="closeLightboxBtn" class="fixed top-4 right-4 z-[75] px-3 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-xl flex items-center gap-1.5 text-sm font-semibold transition">
+      <i data-lucide="x" class="w-5 h-5"></i> Tutup
+    </button>
+    <img id="lightboxImg" src="" alt="Preview" class="max-h-[75vh] max-w-[92vw] object-contain rounded-xl shadow-2xl cursor-pointer" />
+    <div class="mt-5 flex items-center gap-3">
+      <button id="lightboxCopyBtn" class="px-4 py-2 rounded-full bg-slate-800/90 hover:bg-slate-700 text-white border border-white/20 text-sm font-medium flex items-center gap-2 shadow-lg transition">
+        <i data-lucide="clipboard-copy" class="w-4 h-4"></i> Salin Gambar
+      </button>
+      <button id="lightboxDownloadBtn" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium flex items-center gap-2 shadow-lg transition">
+        <i data-lucide="download" class="w-4 h-4"></i> Download
+      </button>
+    </div>
+    <p class="mt-3 text-xs text-white/60">Ketuk di luar gambar untuk menutup</p>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-2.5 rounded-full text-sm font-medium shadow-xl opacity-0 pointer-events-none transition-all duration-200 flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+    <span id="toastMsg">Tersalin!</span>
+  </div>
+
+  <script>
+    const FIREBASE_DB_URL = "https://keep-next-level-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const NOTES_ENDPOINT = `${FIREBASE_DB_URL}/notes.json`;
+
+    const COLORS = [
+      { id: 'default', label: 'Default', light: 'bg-white border-slate-200', dark: 'dark:bg-oledCard dark:border-slate-800', dot: 'bg-slate-200 dark:bg-slate-600' },
+      { id: 'peach',   label: 'Peach',   light: 'bg-orange-100/90 border-orange-200', dark: 'dark:bg-orange-950/40 dark:border-orange-900/60', dot: 'bg-orange-300' },
+      { id: 'mint',    label: 'Mint',    light: 'bg-emerald-100/80 border-emerald-200', dark: 'dark:bg-emerald-950/40 dark:border-emerald-900/60', dot: 'bg-emerald-300' },
+      { id: 'sky',     label: 'Biru',    light: 'bg-sky-100/80 border-sky-200', dark: 'dark:bg-sky-950/40 dark:border-sky-900/60', dot: 'bg-sky-300' },
+      { id: 'amber',   label: 'Kuning',  light: 'bg-amber-100/80 border-amber-200', dark: 'dark:bg-amber-950/40 dark:border-amber-900/60', dot: 'bg-amber-300' },
+      { id: 'purple',  label: 'Ungu',    light: 'bg-purple-100/80 border-purple-200', dark: 'dark:bg-purple-950/40 dark:border-purple-900/60', dot: 'bg-purple-300' },
+    ];
+
+    let notes = [];
+    let currentView = localStorage.getItem('keepnext_view') || 'grid';
+    let currentNav = 'notes';
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let editingNoteId = null;
+    let draftNote = null;
+    let pendingVarText = '';
+    let lightboxCurrent = { url: '', name: '' };
+
+    const $ = (id) => document.getElementById(id);
+
+    let toastTimer;
+    function showToast(msg) {
+      $('toastMsg').textContent = msg;
+      const t = $('toast');
+      t.classList.remove('opacity-0', 'translate-y-2');
+      t.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        t.classList.add('opacity-0', 'translate-y-2');
+        t.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function escapeHtml(str = '') {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function getColorClasses(colorId) {
+      return COLORS.find(c => c.id === colorId) || COLORS[0];
+    }
+
+    // FIX 4: Safe localStorage cache (menghindari QuotaExceededError saat gambar banyak)
+    function saveCacheSafe(data) {
+      try {
+        localStorage.setItem('keepnext_cache', JSON.stringify(data));
+      } catch (e) {
+        // Jika penuh karena gambar base64, simpan versi tanpa gambar agar teks tetap ter-cache
+        try {
+          const lightData = data.map(n => ({ ...n, images: [] }));
+          localStorage.setItem('keepnext_cache', JSON.stringify(lightData));
+        } catch (_) {}
+      }
+    }
+
+    // FIX 3: Clipboard copy dengan fallback execCommand untuk protokol file://
+    async function copyTextSafe(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      ta.remove();
+      return ok;
+    }
+
+    function compressImageToDataURL(file, maxWidth = 960, quality = 0.78) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve({
+              url: canvas.toDataURL('image/jpeg', quality),
+              name: file.name || `gambar-${Date.now()}.jpg`
+            });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function downloadDataUrl(url, filename = 'keepnext-image.jpg') {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast(`Mengunduh ${filename}`);
+    }
+
+    function setSyncStatus(status, isError = false) {
+      const badge = $('syncBadge');
+      const txt = $('syncText');
+      txt.textContent = status;
+      badge.classList.remove('hidden');
+      badge.className = isError
+        ? 'hidden sm:flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
+        : 'hidden sm:flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400';
+    }
+
+    async function fetchNotesFromFirebase() {
+      try {
+        const res = await fetch(NOTES_ENDPOINT);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        notes = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
+        notes.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        saveCacheSafe(notes);
+        setSyncStatus('Live Sync');
+        renderApp();
+      } catch (err) {
+        setSyncStatus('Offline/Local', true);
+        try {
+          const cached = localStorage.getItem('keepnext_cache');
+          if (cached && notes.length === 0) {
+            notes = JSON.parse(cached);
+          }
+        } catch (_) {}
+        renderApp();
+      }
+    }
+
+    async function saveNoteToFirebase(noteObj) {
+      setSyncStatus('Menyimpan...');
+      const id = noteObj.id || 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const payload = { ...noteObj, id, updatedAt: Date.now() };
+      if (!payload.createdAt) payload.createdAt = Date.now();
+
+      const idx = notes.findIndex(n => n.id === id);
+      if (idx > -1) notes[idx] = payload;
+      else notes.unshift(payload);
+      saveCacheSafe(notes);
+      renderApp();
+
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/notes/${id}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        setSyncStatus('Live Sync');
+      } catch (e) {
+        setSyncStatus('Tersimpan Lokal', true);
+        showToast('Tersimpan lokal (cek Rules Firebase)');
+      }
+    }
+
+    async function deleteNotePermanentFirebase(id) {
+      notes = notes.filter(n => n.id !== id);
+      saveCacheSafe(notes);
+      renderApp();
+      try {
+        await fetch(`${FIREBASE_DB_URL}/notes/${id}.json`, { method: 'DELETE' });
+        showToast('Dihapus permanen');
+      } catch {
+        showToast('Dihapus lokal');
+      }
+    }
+
+    // Auto-sync tiap 10 detik dimatikan agar kuota download Firebase RTDB hemat.
+    // Sinkronisasi berjalan saat aplikasi pertama kali dibuka, setelah menyimpan/menghapus,
+    // atau manual lewat menu "Sinkronkan Sekarang".
+
+    function handleSmartCopy(text) {
+      if (!text) return showToast('Teks kosong');
+      const matches = [...new Set([...text.matchAll(/\{\{(.*?)\}\}/g)].map(m => m[1].trim()))];
+      if (matches.length === 0) {
+        copyTextSafe(text).then(ok => showToast(ok ? 'Tersalin ke clipboard!' : 'Gagal menyalin'));
+        return;
+      }
+      pendingVarText = text;
+      const container = $('varInputsContainer');
+      container.innerHTML = matches.map(v => `
+        <div>
+          <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 block mb-1">${escapeHtml(v)}</label>
+          <input data-var="${escapeHtml(v)}" type="text" placeholder="Masukkan ${escapeHtml(v)}..."
+            class="var-input w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      `).join('');
+      $('varModal').classList.remove('hidden');
+      $('varModal').classList.add('flex');
+      container.querySelector('input')?.focus();
+    }
+
+    $('confirmVarCopyBtn').onclick = () => {
+      let result = pendingVarText;
+      document.querySelectorAll('.var-input').forEach(inp => {
+        const key = inp.dataset.var;
+        const val = inp.value.trim() || `{{${key}}}`;
+        result = result.replaceAll(new RegExp(`\\{\\{\\s*${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\}\\}`, 'g'), val);
+      });
+      copyTextSafe(result).then(ok => {
+        showToast(ok ? 'Prompt final tersalin!' : 'Gagal menyalin');
+        $('varModal').classList.add('hidden');
+        $('varModal').classList.remove('flex');
+      });
+    };
+    $('closeVarModal').onclick = () => { $('varModal').classList.add('hidden'); $('varModal').classList.remove('flex'); };
+
+    function autoDetectType(content = '') {
+      const c = content.trim();
+      if (!c) return 'text';
+      const lines = c.split('\n').map(l => l.trim()).filter(Boolean);
+      const isChecklist = lines.length > 0 && lines.every(l => /^(-\s*)?\[[ xX]\]|^-\s+/.test(l));
+      if (isChecklist) return 'checklist';
+      if (/loadstring\(|<script|function\s*\(|const\s+\w+\s*=|let\s+\w+\s*=|var\s+\w+\s*=|import\s+.+from|^https?:\/\/\S+$/i.test(c)) {
+        return 'code';
+      }
+      return 'text';
+    }
+
+    // Checklist interaktif: bisa langsung dicentang dari luar kartu!
+    function formatCardContent(note) {
+      const content = note.content || '';
+      if (!content) return '';
+
+      if (note.type === 'code' || content.includes('loadstring(') || content.startsWith('http')) {
+        return `<pre class="font-mono text-[11px] leading-relaxed p-2.5 rounded-xl bg-slate-900/90 text-emerald-300 overflow-x-auto max-h-40 whitespace-pre-wrap break-all">${escapeHtml(content)}</pre>`;
+      }
+
+      if (note.type === 'checklist') {
+        const lines = content.split('\n');
+        let rendered = 0;
+        let html = `<div class="space-y-1 text-xs sm:text-sm">`;
+        lines.forEach((l, lineIdx) => {
+          if (!l.trim() || rendered >= 8) return;
+          rendered++;
+          const checked = /^\[x\]|^-\s*\[x\]/i.test(l.trim());
+          const clean = l.replace(/^(-\s*)?\[[ x]\]\s*|^-\s*/i, '');
+          html += `<div class="flex items-start gap-2" data-chk-note="${note.id}" data-chk-line="${lineIdx}">
+            <button type="button" class="mt-0.5 w-3.5 h-3.5 rounded border flex-shrink-0 flex items-center justify-center transition ${checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-400 hover:border-indigo-500'}">${checked ? '✓' : ''}</button>
+            <span class="${checked ? 'line-through opacity-60' : ''}">${escapeHtml(clean)}</span>
+          </div>`;
+        });
+        const totalItems = lines.filter(l => l.trim()).length;
+        if (totalItems > 8) html += `<div class="text-[11px] opacity-60">+ ${totalItems - 8} lainnya...</div>`;
+        html += `</div>`;
+        return html;
+      }
+
+      let html = escapeHtml(content)
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/(https?:\/\/[^\s<]+)/g, '<span class="underline text-indigo-600 dark:text-indigo-400 break-all">$1</span>')
+        .replace(/\n/g, '<br/>');
+      return `<div class="text-xs sm:text-sm leading-relaxed opacity-90 line-clamp-8 break-words">${html}</div>`;
+    }
+
+    function renderFilterBar() {
+      const allTags = new Set();
+      notes.filter(n => !n.isTrashed && !n.isArchived).forEach(n => (n.tags || []).forEach(t => allTags.add(t)));
+      const filters = [
+        { id: 'all', label: 'Semua' },
+        { id: 'pinned', label: 'Dipasangi Pin' },
+        { id: 'images', label: 'Ada Gambar' },
+        { id: 'locked', label: 'Terkunci' },
+        ...[...allTags].map(t => ({ id: `tag:${t}`, label: t }))
+      ];
+
+      $('filterBar').innerHTML = filters.map(f => {
+        const active = activeFilter === f.id;
+        return `<button data-filter="${escapeHtml(f.id)}" class="flex-shrink-0 px-3 py-1 rounded-full text-xs font-medium border transition ${
+          active
+            ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
+            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-oledCard dark:text-slate-300 dark:border-slate-800'
+        }">${escapeHtml(f.label)}</button>`;
+      }).join('');
+
+      document.querySelectorAll('#filterBar button').forEach(btn => {
+        btn.onclick = () => { activeFilter = btn.dataset.filter; renderApp(); };
+      });
+    }
+
+    function createNoteCardElement(note) {
+      const c = getColorClasses(note.color);
+      const el = document.createElement('div');
+      el.className = `masonry-item card-hover rounded-2xl border p-3.5 cursor-pointer relative group flex flex-col gap-2.5 ${c.light} ${c.dark}`;
+
+      let imagesHtml = '';
+      const imgs = note.images || [];
+      if (imgs.length > 0) {
+        const gridCols = imgs.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+        imagesHtml = `<div class="grid ${gridCols} gap-1.5 rounded-xl overflow-hidden">` +
+          imgs.slice(0, 6).map((img, i) => `
+            <div class="relative aspect-square bg-black/5 dark:bg-white/5 rounded-lg overflow-hidden group/img">
+              <img src="${img.url}" data-lightbox-note="${note.id}" data-lightbox-idx="${i}"
+                class="w-full h-full object-cover hover:scale-105 transition duration-200" />
+              <button data-dl-note="${note.id}" data-dl-idx="${i}" title="Download gambar ini"
+                class="absolute bottom-1.5 right-1.5 p-1.5 rounded-full bg-black/65 hover:bg-indigo-600 text-white backdrop-blur shadow transition">
+                <i data-lucide="download" class="w-3 h-3"></i>
+              </button>
+            </div>
+          `).join('') +
+        `</div>`;
+
+      }
+
+      const tagsHtml = '';
+
+      const actionButtons = currentNav === 'trash'
+        ? `<button data-restore="${note.id}" class="p-1.5 rounded-full hover:bg-emerald-500/15 text-emerald-600" title="Pulihkan"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
+           <button data-delperm="${note.id}" class="p-1.5 rounded-full hover:bg-rose-500/15 text-rose-600" title="Hapus Permanen"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`
+        : `<button data-copy="${note.id}" class="p-1.5 rounded-full bg-black/5 hover:bg-indigo-600 hover:text-white dark:bg-white/10 transition" title="Salin teks"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>`;
+
+      el.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-bold text-sm sm:text-[15px] leading-snug break-words flex-1">${escapeHtml(note.title || '')}</h3>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            ${note.isLocked ? '<i data-lucide="lock" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>' : ''}
+            ${note.isPinned ? '<i data-lucide="pin" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>' : ''}
+          </div>
+        </div>
+        ${imagesHtml}
+        ${formatCardContent(note)}
+        ${tagsHtml}
+        <div class="flex items-center justify-between pt-1 mt-auto border-t border-black/5 dark:border-white/5">
+          <span class="text-[10px] opacity-50">${new Date(note.updatedAt || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
+          <div class="flex items-center gap-1">${actionButtons}</div>
+        </div>
+      `;
+
+      // Toggle checklist langsung dari luar kartu
+      el.querySelectorAll('[data-chk-note]').forEach(row => row.onclick = (e) => {
+        e.stopPropagation();
+        if (note.isLocked) return showToast('Catatan terkunci');
+        const lineIdx = Number(row.dataset.chkLine);
+        const lines = (note.content || '').split('\n');
+        const line = lines[lineIdx] || '';
+        const isChecked = /^\[x\]|^-\s*\[x\]/i.test(line.trim());
+        const clean = line.replace(/^(-\s*)?\[[ x]\]\s*|^-\s*/i, '');
+        lines[lineIdx] = isChecked ? `- [ ] ${clean}` : `- [x] ${clean}`;
+        saveNoteToFirebase({ ...note, content: lines.join('\n') });
+      });
+
+      el.querySelectorAll('[data-copy]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        handleSmartCopy(note.content || note.title);
+      });
+
+      el.querySelectorAll('[data-dl-note]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        const img = note.images[Number(b.dataset.dlIdx)];
+        if (img) downloadDataUrl(img.url, img.name);
+      });
+
+      // FIX 2: Jeda 450ms agar browser HP tidak memblokir multiple download
+      el.querySelectorAll('[data-dl-all]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        const list = note.images || [];
+        showToast(`Mengunduh ${list.length} gambar bertahap...`);
+        list.forEach((img, idx) => setTimeout(() => downloadDataUrl(img.url, img.name || `img-${idx + 1}.jpg`), idx * 450));
+      });
+
+      el.querySelectorAll('[data-lightbox-note]').forEach(imgEl => imgEl.onclick = (e) => {
+        e.stopPropagation();
+        const img = note.images[Number(imgEl.dataset.lightboxIdx)];
+        if (img) openLightbox(img.url, img.name);
+      });
+
+      el.querySelectorAll('[data-restore]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        saveNoteToFirebase({ ...note, isTrashed: false });
+        showToast('Catatan dipulihkan');
+      });
+
+      el.querySelectorAll('[data-delperm]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        if (confirm('Hapus permanen catatan ini?')) deleteNotePermanentFirebase(note.id);
+      });
+
+      el.onclick = () => { if (currentNav !== 'trash') openNoteModal(note); };
+      return el;
+    }
+
+    function renderApp() {
+      renderFilterBar();
+      const layoutClass = currentView === 'grid' ? 'masonry-grid' : 'list-grid';
+      $('pinnedGrid').className = layoutClass;
+      $('notesGrid').className = layoutClass;
+
+      let filtered = notes.filter(n => {
+        if (currentNav === 'trash') return n.isTrashed;
+        if (currentNav === 'archive') return !n.isTrashed && n.isArchived;
+        return !n.isTrashed && !n.isArchived;
+      });
+
+      if (currentNav === 'notes') {
+        $('sectionHeader').classList.add('hidden');
+      } else {
+        $('sectionHeader').classList.remove('hidden');
+        $('sectionTitle').textContent = currentNav === 'archive' ? 'Arsip' : 'Sampah';
+        $('emptyTrashBtn').classList.toggle('hidden', currentNav !== 'trash' || filtered.length === 0);
+      }
+
+      if (activeFilter === 'pinned') filtered = filtered.filter(n => n.isPinned);
+      else if (activeFilter === 'images') filtered = filtered.filter(n => (n.images || []).length > 0);
+      else if (activeFilter === 'locked') filtered = filtered.filter(n => n.isLocked);
+      else if (activeFilter.startsWith('tag:')) {
+        const tag = activeFilter.slice(4);
+        filtered = filtered.filter(n => (n.tags || []).includes(tag));
+      }
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        filtered = filtered.filter(n =>
+          (n.title || '').toLowerCase().includes(q) ||
+          (n.content || '').toLowerCase().includes(q) ||
+          (n.tags || []).some(t => t.toLowerCase().includes(q))
+        );
+      }
+
+      const pinned = currentNav === 'notes' ? filtered.filter(n => n.isPinned) : [];
+      const others = currentNav === 'notes' ? filtered.filter(n => !n.isPinned) : filtered;
+
+      $('pinnedGrid').innerHTML = '';
+      $('notesGrid').innerHTML = '';
+
+      pinned.forEach(n => $('pinnedGrid').appendChild(createNoteCardElement(n)));
+      others.forEach(n => $('notesGrid').appendChild(createNoteCardElement(n)));
+
+      $('pinnedSection').classList.toggle('hidden', pinned.length === 0);
+      $('othersLabel').classList.toggle('hidden', !(pinned.length > 0 && others.length > 0));
+      $('emptyState').classList.toggle('hidden', filtered.length > 0);
+
+      lucide.createIcons();
+    }
+
+    function applyModalColor(colorId) {
+      const card = $('noteModalCard');
+      COLORS.forEach(c => card.classList.remove(...c.light.split(' '), ...c.dark.split(' ')));
+      const selected = getColorClasses(colorId);
+      card.classList.add(...selected.light.split(' '), ...selected.dark.split(' '));
+      draftNote.color = colorId;
+      renderColorPalette();
+    }
+
+    function renderColorPalette() {
+      $('colorPalette').innerHTML = COLORS.map(c => `
+        <button type="button" data-color="${c.id}" class="w-5 h-5 rounded-full ${c.dot} border-2 ${draftNote?.color === c.id ? 'border-indigo-600 scale-110' : 'border-transparent'} transition"></button>
+      `).join('');
+      document.querySelectorAll('#colorPalette button').forEach(b => {
+        b.onclick = () => { if (!draftNote.isLocked) applyModalColor(b.dataset.color); };
+      });
+    }
+
+    // FIX 1: Ganti inline onclick menjadi addEventListener aman (anti error tanda kutip / base64 panjang)
+    function renderModalImages() {
+      const imgs = draftNote.images || [];
+      $('modalImagesGrid').innerHTML = imgs.map((img, i) => `
+        <div class="relative aspect-square rounded-xl overflow-hidden bg-black/5 group">
+          <img src="${img.url}" data-m-preview="${i}" class="w-full h-full object-cover cursor-pointer" />
+          <div class="absolute bottom-1.5 right-1.5 flex gap-1">
+            <button type="button" data-m-dl="${i}" class="p-1.5 rounded-full bg-black/65 hover:bg-indigo-600 text-white"><i data-lucide="download" class="w-3 h-3"></i></button>
+            ${!draftNote.isLocked ? `<button type="button" data-m-rm="${i}" class="p-1.5 rounded-full bg-black/65 hover:bg-rose-600 text-white"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
+          </div>
+        </div>
+      `).join('');
+      document.querySelectorAll('[data-m-preview]').forEach(imgEl => {
+        imgEl.onclick = () => {
+          const item = imgs[Number(imgEl.dataset.mPreview)];
+          if (item) openLightbox(item.url, item.name);
+        };
+      });
+      document.querySelectorAll('[data-m-dl]').forEach(b => b.onclick = () => downloadDataUrl(imgs[Number(b.dataset.mDl)].url, imgs[Number(b.dataset.mDl)].name));
+      document.querySelectorAll('[data-m-rm]').forEach(b => b.onclick = () => { draftNote.images.splice(Number(b.dataset.mRm), 1); renderModalImages(); });
+      lucide.createIcons();
+    }
+
+    function applyLockUI() {
+      const locked = !!draftNote.isLocked;
+      $('noteTitle').disabled = locked;
+      $('noteContent').disabled = locked;
+      $('imageUploadInput').disabled = locked;
+      $('modalDeleteBtn').classList.toggle('hidden', locked || !editingNoteId);
+      $('lockNotice').classList.toggle('hidden', !locked);
+      $('modalLockBtn').innerHTML = locked ? '<i data-lucide="lock" class="w-4 h-4 text-amber-600"></i>' : '<i data-lucide="unlock" class="w-4 h-4"></i>';
+      $('modalPinBtn').innerHTML = draftNote.isPinned ? '<i data-lucide="pin" class="w-4 h-4 text-indigo-600 fill-indigo-600"></i>' : '<i data-lucide="pin" class="w-4 h-4"></i>';
+      lucide.createIcons();
+    }
+
+    function openNoteModal(note = null) {
+      editingNoteId = note ? note.id : null;
+      draftNote = note ? JSON.parse(JSON.stringify(note)) : {
+        title: '', content: '', color: 'default', tags: [], images: [],
+        isPinned: false, isLocked: false, isArchived: false, isTrashed: false, type: 'text'
+      };
+      $('noteTitle').value = draftNote.title || '';
+      $('noteContent').value = draftNote.content || '';
+      applyModalColor(draftNote.color || 'default');
+      renderModalImages();
+      applyLockUI();
+      $('noteModal').classList.remove('hidden');
+      $('noteModal').classList.add('flex');
+      requestAnimationFrame(autoResizeTextarea);
+    }
+
+    function autoResizeTextarea() {
+      const ta = $('noteContent');
+      if (!ta) return;
+      ta.style.height = 'auto';
+      ta.style.height = Math.max(ta.scrollHeight, 260) + 'px';
+    }
+    $('noteContent').addEventListener('input', autoResizeTextarea);
+
+    function closeNoteModal() {
+      $('noteModal').classList.add('hidden');
+      $('noteModal').classList.remove('flex');
+    }
+
+    $('fabAddBtn').onclick = () => openNoteModal(null);
+    $('closeModalBtn').onclick = closeNoteModal;
+    $('noteModal').onclick = (e) => { if (e.target === $('noteModal')) closeNoteModal(); };
+
+    $('modalPinBtn').onclick = () => {
+      draftNote.isPinned = !draftNote.isPinned;
+      applyLockUI();
+      if (editingNoteId) {
+        const _c = $('noteContent').value.trim();
+        saveNoteToFirebase({
+          ...draftNote,
+          title: $('noteTitle').value.trim(),
+          content: _c,
+          type: autoDetectType(_c)
+        });
+      }
+      showToast(draftNote.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
+    };
+    $('modalLockBtn').onclick = () => {
+      draftNote.isLocked = !draftNote.isLocked;
+      applyLockUI();
+      if (editingNoteId) {
+        const _c = $('noteContent').value.trim();
+        saveNoteToFirebase({
+          ...draftNote,
+          title: $('noteTitle').value.trim(),
+          content: _c,
+          type: autoDetectType(_c)
+        });
+      }
+      showToast(draftNote.isLocked ? 'Catatan dikunci' : 'Kunci dibuka');
+    };
+    $('modalArchiveBtn').onclick = () => {
+      draftNote.isArchived = !draftNote.isArchived;
+      const _c = $('noteContent').value;
+      saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value, content: _c, type: autoDetectType(_c) });
+      closeNoteModal();
+      showToast(draftNote.isArchived ? 'Dipindah ke Arsip' : 'Dikembalikan ke Catatan');
+    };
+    $('modalDeleteBtn').onclick = () => {
+      if (!editingNoteId) return closeNoteModal();
+      saveNoteToFirebase({ ...draftNote, isTrashed: true, isPinned: false });
+      closeNoteModal();
+      showToast('Dipindah ke Sampah');
+    };
+    $('modalCopyBtn').onclick = () => handleSmartCopy($('noteContent').value || $('noteTitle').value);
+
+    $('saveNoteBtn').onclick = () => {
+      const title = $('noteTitle').value.trim();
+      const content = $('noteContent').value.trim();
+      if (!title && !content && !(draftNote.images || []).length) { closeNoteModal(); return; }
+      saveNoteToFirebase({ ...draftNote, title, content, type: autoDetectType(content) });
+      closeNoteModal();
+      showToast('Catatan tersimpan & tersinkron!');
+    };
+
+    $('imageUploadInput').onchange = async (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      showToast(`Memproses ${files.length} gambar...`);
+      for (const f of files) {
+        const compressed = await compressImageToDataURL(f);
+        draftNote.images = draftNote.images || [];
+        draftNote.images.push(compressed);
+      }
+      renderModalImages();
+      e.target.value = '';
+    };
+
+    window.addEventListener('paste', async (e) => {
+      if ($('noteModal').classList.contains('hidden') || draftNote?.isLocked) return;
+      const items = [...(e.clipboardData?.items || [])];
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            const compressed = await compressImageToDataURL(file);
+            draftNote.images = draftNote.images || [];
+            draftNote.images.push(compressed);
+            renderModalImages();
+            showToast('Gambar ditempel dari clipboard!');
+          }
+        }
+      }
+    });
+
+    $('modalExportImgBtn').onclick = async () => {
+      showToast('Membuat gambar PNG...');
+      try {
+        const canvas = await html2canvas($('noteModalCard'), { scale: 2, useCORS: true, backgroundColor: null });
+        downloadDataUrl(canvas.toDataURL('image/png'), `${($('noteTitle').value || 'keepnext-card').slice(0, 24)}.png`);
+      } catch {
+        showToast('Gagal export PNG');
+      }
+    };
+
+    window.openLightbox = (url, name = 'gambar.jpg') => {
+      lightboxCurrent = { url, name };
+      $('lightboxImg').src = url;
+      $('lightbox').classList.remove('hidden');
+      $('lightbox').classList.add('flex');
+    };
+    const closeLightbox = () => { $('lightbox').classList.add('hidden'); $('lightbox').classList.remove('flex'); };
+    $('closeLightboxBtn').onclick = closeLightbox;
+    $('lightbox').onclick = (e) => { if (e.target === $('lightbox')) closeLightbox(); };
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lightbox').classList.contains('hidden')) closeLightbox(); });
+    $('lightboxDownloadBtn').onclick = () => downloadDataUrl(lightboxCurrent.url, lightboxCurrent.name);
+    $('lightboxCopyBtn').onclick = async () => {
+      try {
+        const res = await fetch(lightboxCurrent.url);
+        const blob = await res.blob();
+        await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+        showToast('Gambar disalin! Siap Ctrl+V');
+      } catch {
+        showToast('Browser tidak mendukung copy gambar langsung');
+      }
+    };
+
+    const toggleDrawer = (open) => {
+      $('drawer').classList.toggle('-translate-x-full', !open);
+      $('drawerBackdrop').classList.toggle('hidden', !open);
+      setTimeout(() => $('drawerBackdrop').classList.toggle('opacity-0', !open), 10);
+    };
+    $('menuBtn').onclick = () => toggleDrawer(true);
+    $('closeDrawerBtn').onclick = () => toggleDrawer(false);
+    $('drawerBackdrop').onclick = () => toggleDrawer(false);
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.onclick = () => {
+        currentNav = btn.dataset.nav;
+        document.querySelectorAll('.nav-item').forEach(b => b.className = 'nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800');
+        btn.className = 'nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300';
+        toggleDrawer(false);
+        renderApp();
+      };
+    });
+
+    $('searchInput').oninput = (e) => { searchQuery = e.target.value; renderApp(); };
+
+    $('viewToggleBtn').onclick = () => {
+      currentView = currentView === 'grid' ? 'list' : 'grid';
+      localStorage.setItem('keepnext_view', currentView);
+      $('viewToggleBtn').innerHTML = currentView === 'grid' ? '<i data-lucide="layout-list" class="w-5 h-5"></i>' : '<i data-lucide="layout-grid" class="w-5 h-5"></i>';
+      renderApp();
+    };
+
+    function setDarkMode(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      localStorage.setItem('keepnext_dark', isDark ? '1' : '0');
+      $('themeToggleBtn').innerHTML = isDark ? '<i data-lucide="sun" class="w-5 h-5"></i>' : '<i data-lucide="moon" class="w-5 h-5"></i>';
+      lucide.createIcons();
+    }
+    setDarkMode(localStorage.getItem('keepnext_dark') === '1');
+    $('themeToggleBtn').onclick = () => setDarkMode(!document.documentElement.classList.contains('dark'));
+
+    $('exportJsonBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(notes, null, 2)], { type: 'application/json' });
+      downloadDataUrl(URL.createObjectURL(blob), `keepnext-backup-${new Date().toISOString().slice(0,10)}.json`);
+    };
+    $('forceSyncBtn').onclick = () => { fetchNotesFromFirebase(); toggleDrawer(false); showToast('Sinkronisasi selesai'); };
+    $('emptyTrashBtn').onclick = () => {
+      if (!confirm('Kosongkan semua catatan di Sampah secara permanen?')) return;
+      notes.filter(n => n.isTrashed).forEach(n => deleteNotePermanentFirebase(n.id));
+    };
+
+    try {
+      const cached = localStorage.getItem('keepnext_cache');
+      if (cached) notes = JSON.parse(cached);
+    } catch (_) {}
+    renderApp();
+    fetchNotesFromFirebase();
+    // Pull-to-Refresh (tarik ke bawah di paling atas halaman seperti Google Keep)
+    (function initPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      const threshold = 75;
+      const indicator = $('ptrIndicator');
+      const ptrText = $('ptrText');
+      const ptrIcon = $('ptrIcon');
+
+      window.addEventListener('touchstart', (e) => {
+        if (window.scrollY === 0 && $('noteModal').classList.contains('hidden') && $('drawer').classList.contains('-translate-x-full')) {
+          startY = e.touches[0].clientY;
+          pulling = true;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!pulling) return;
+        const dist = e.touches[0].clientY - startY;
+        if (dist > 15 && window.scrollY === 0) {
+          indicator.classList.remove('opacity-0', '-translate-y-4');
+          indicator.classList.add('opacity-100', 'translate-y-0');
+          if (dist >= threshold) {
+            ptrText.textContent = 'Lepaskan untuk sinkronkan';
+            ptrIcon.classList.add('rotate-180');
+          } else {
+            ptrText.textContent = 'Tarik untuk sinkronkan';
+            ptrIcon.classList.remove('rotate-180');
+          }
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', async (e) => {
+        if (!pulling) return;
+        pulling = false;
+        const endY = e.changedTouches[0]?.clientY || startY;
+        const dist = endY - startY;
+        if (dist >= threshold && window.scrollY === 0) {
+          ptrText.textContent = 'Menyinkronkan...';
+          ptrIcon.classList.add('animate-spin');
+          await fetchNotesFromFirebase();
+          showToast('Sinkronisasi selesai!');
+          setTimeout(() => {
+            ptrIcon.classList.remove('animate-spin', 'rotate-180');
+            indicator.classList.add('opacity-0', '-translate-y-4');
+            indicator.classList.remove('opacity-100', 'translate-y-0');
+          }, 400);
+        } else {
+          indicator.classList.add('opacity-0', '-translate-y-4');
+          indicator.classList.remove('opacity-100', 'translate-y-0');
+        }
+      });
+    })();
+
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
