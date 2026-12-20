@@ -1359,44 +1359,21 @@
     })();
 
     if (window.lucide) lucide.createIcons();
-  
 
-    // Integrated Header Branding: OKUS (tampil 1.8 detik, berulang tiap 30 detik saat idle)
-    (function initOkusHeaderSplash() {
-      const pill = $('searchBarPill');
-      const logo = $('okusHeaderLogo');
+    // Integrated Search Bar Branding: OK + OKUS (Gaya Google Keep)
+    (function initKeepSearchBranding() {
+      const stage = $('keepStage');
       const input = $('searchInput');
-      if (!pill || !logo || !input) return;
+      if (!stage || !input) return;
 
-      const SHOW_DURATION = 1800;
-      const IDLE_INTERVAL = 30000;
-      let hideTimer = null;
+      const updateBrandState = () => {
+        const isTyping = document.activeElement === input || input.value.trim().length > 0;
+        stage.classList.toggle('is-typing', isTyping);
+        stage.classList.toggle('anim-keep', !isTyping);
+      };
 
-      function isSearching() {
-        return document.activeElement === input || input.value.trim().length > 0;
-      }
-
-      function playSplash() {
-        if (isSearching()) return;
-        clearTimeout(hideTimer);
-        pill.classList.remove('okus-ready');
-
-        logo.style.animation = 'none';
-        void logo.offsetWidth;
-        logo.style.animation = '';
-
-        hideTimer = setTimeout(() => {
-          pill.classList.add('okus-ready');
-        }, SHOW_DURATION);
-      }
-
-      input.addEventListener('focus', () => {
-        clearTimeout(hideTimer);
-        pill.classList.add('okus-ready');
-      });
-
-      playSplash();
-      setInterval(() => {
-        if (!isSearching()) playSplash();
-      }, IDLE_INTERVAL);
+      input.addEventListener('focus', updateBrandState);
+      input.addEventListener('blur', updateBrandState);
+      input.addEventListener('input', updateBrandState);
+      updateBrandState();
     })();
