@@ -10,7 +10,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
   <link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <meta name="theme-color" id="themeColorMeta" content="#050507" />
+  <meta name="theme-color" id="themeColorMeta" content="#f8fafc" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -27,23 +27,86 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <link rel="stylesheet" href="./style.css" />
+  <style>
+    /* Integrated Header Branding: OKUS */
+    #searchBarPill {
+      position: relative;
+      overflow: hidden;
+    }
+    #okusHeaderSplash {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: none;
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 1;
+    }
+    #searchBarPill.okus-ready #okusHeaderSplash {
+      opacity: 0;
+      transform: translateY(-10px);
+    }
+    #okusHeaderLogo {
+      width: 18px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: okusHeaderSpin 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .okus-h-outer {
+      width: 12px;
+      height: 12px;
+      border: 1.8px solid #1e293b;
+      transform: rotate(45deg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dark .okus-h-outer {
+      border-color: #f8fafc;
+    }
+    .okus-h-inner {
+      width: 5px;
+      height: 5px;
+      background-color: #1e293b;
+    }
+    .dark .okus-h-inner {
+      background-color: #f8fafc;
+    }
+    .okus-h-text {
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.34em;
+      padding-left: 0.34em;
+      color: #1e293b;
+    }
+    .dark .okus-h-text {
+      color: #f8fafc;
+    }
+    #searchInput {
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.08s,
+                  transform 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+    }
+    #searchBarPill.okus-ready #searchInput {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @keyframes okusHeaderSpin {
+      from { opacity: 0; transform: rotate(-45deg) scale(0.75); }
+      to   { opacity: 1; transform: rotate(0deg) scale(1); }
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-oled dark:text-slate-100 min-h-screen pb-24 transition-colors duration-200">
-  <!-- SPLASH SCREEN OKUS (Prism Focus) -->
-  <div id="okus-splash" aria-hidden="true">
-    <div class="okus-stage">
-      <div class="okus-logo">
-        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle class="okus-ring" cx="50" cy="50" r="42" stroke="rgba(255,255,255,0.3)" stroke-width="1.5"/>
-          <polygon class="okus-prism" points="50,18 82,50 50,82 18,50" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/>
-          <polygon class="okus-core" points="50,32 68,50 50,68 32,50" fill="#ffffff"/>
-        </svg>
-      </div>
-      <div class="okus-wordmark-wrap"><div class="okus-wordmark">OKUS</div></div>
-      <div class="okus-track"><div class="okus-fill"></div></div>
-    </div>
-  </div>
-  <script src="./splash.js"></script>
 
 
   <!-- AUTH OVERLAY (GOOGLE LOGIN) -->
@@ -76,13 +139,21 @@
   <!-- TOP HEADER & SEARCH BAR -->
   <header class="sticky top-0 z-30 bg-slate-50/90 dark:bg-oled/90 backdrop-blur-md px-3 pt-3 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
     <div class="max-w-7xl mx-auto">
-      <div class="flex items-center gap-2 bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-full px-3 py-2 shadow-sm">
-        <button id="menuBtn" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Menu">
+      <div id="searchBarPill" class="flex items-center gap-2 bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-full px-3 py-2 shadow-sm">
+        <!-- Integrated OKUS Branding (presisi di tengah search bar) -->
+        <div id="okusHeaderSplash" aria-hidden="true">
+          <div id="okusHeaderLogo">
+            <div class="okus-h-outer"><div class="okus-h-inner"></div></div>
+          </div>
+          <span class="okus-h-text">OKUS</span>
+        </div>
+
+        <button id="menuBtn" class="relative z-10 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Menu">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
 
-        <input id="searchInput" type="text" placeholder="Telusuri KeepNext (judul, prompt, tag)..."
-          class="flex-1 bg-transparent outline-none text-sm sm:text-base placeholder-slate-400 dark:placeholder-slate-500 min-w-0" />
+        <input id="searchInput" type="text" placeholder="Telusuri KeepNext"
+          class="relative z-10 flex-1 bg-transparent outline-none text-sm sm:text-base placeholder-slate-400 dark:placeholder-slate-500 min-w-0" />
 
         <div id="syncBadge" class="hidden sm:flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -214,9 +285,6 @@
         </label>
         <button id="forceSyncBtn" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i> Sinkronkan Sekarang
-        </button>
-        <button id="migrateImagesBtn" class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
-          <i data-lucide="cloud-upload" class="w-4 h-4"></i> Pindahkan Gambar Lama ke Storage
         </button>
       </div>
     </nav>

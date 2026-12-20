@@ -1298,32 +1298,6 @@
       e.target.value = '';
     };
 
-    $('migrateImagesBtn').onclick = async () => {
-      toggleDrawer(false);
-      if (!currentUser) { showToast('Login terlebih dahulu'); return; }
-      const targets = notes.filter(n => (n.images || []).some(i => /^data:/.test((i && i.url) || '')));
-      if (!targets.length) { showToast('Tidak ada gambar lama untuk dipindahkan'); return; }
-      if (!confirm(`Pindahkan gambar lama dari ${targets.length} catatan ke Firebase Storage?`)) return;
-      let done = 0, failed = 0;
-      showToast('Memindahkan gambar...');
-      for (const n of targets) {
-        const images = [...n.images];
-        let changed = false;
-        for (let i = 0; i < images.length; i++) {
-          const im = images[i];
-          if (!im || !/^data:/.test(im.url || '')) continue;
-          try {
-            const blob = await (await fetch(im.url)).blob();
-            const up = await uploadImageBlob(blob);
-            images[i] = { ...im, url: up.url, path: up.path };
-            changed = true;
-          } catch (_) { failed++; }
-        }
-        if (changed) { await saveNoteToFirebase({ ...n, images }, { keepTime: true }); done++; }
-      }
-      showToast(failed ? `Selesai: ${done} catatan, ${failed} gambar gagal` : `${done} catatan dipindahkan ke Storage`);
-    };
-
     $('forceSyncBtn').onclick = () => { fetchNotesFromFirebase(); toggleDrawer(false); showToast('Sinkronisasi selesai'); };
     $('emptyTrashBtn').onclick = () => {
       if (!confirm('Kosongkan semua catatan di Sampah secara permanen?')) return;
@@ -1386,3 +1360,43 @@
 
     if (window.lucide) lucide.createIcons();
   
+
+    // Integrated Header Branding: OKUS (tampil 1.8 detik, berulang tiap 30 detik saat idle)
+    (function initOkusHeaderSplash() {
+      const pill = $('searchBarPill');
+      const logo = $('okusHeaderLogo');
+      const input = $('searchInput');
+      if (!pill || !logo || !input) return;
+
+      const SHOW_DURATION = 1800;
+      const IDLE_INTERVAL = 30000;
+      let hideTimer = null;
+
+      function isSearching() {
+        return document.activeElement === input || input.value.trim().length > 0;
+      }
+
+      function playSplash() {
+        if (isSearching()) return;
+        clearTimeout(hideTimer);
+        pill.classList.remove('okus-ready');
+
+        logo.style.animation = 'none';
+        void logo.offsetWidth;
+        logo.style.animation = '';
+
+        hideTimer = setTimeout(() => {
+          pill.classList.add('okus-ready');
+        }, SHOW_DURATION);
+      }
+
+      input.addEventListener('focus', () => {
+        clearTimeout(hideTimer);
+        pill.classList.add('okus-ready');
+      });
+
+      playSplash();
+      setInterval(() => {
+        if (!isSearching()) playSplash();
+      }, IDLE_INTERVAL);
+    })();
