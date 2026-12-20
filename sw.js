@@ -1,8 +1,8 @@
-// KeepNext Service Worker v19
+// KeepNext Service Worker v20
 // - File aplikasi (same-origin): stale-while-revalidate + pemberitahuan ke halaman bila isinya berubah
 // - Library CDN (versi tetap) & font: cache-first, disimpan sebagai respons CORS (bukan opaque)
 // - Firebase Realtime DB / Auth / Storage API: tidak disentuh (langsung ke jaringan)
-const VERSION = 'v19';
+const VERSION = 'v20';
 const CORE_CACHE = `keepnext-core-${VERSION}`;
 const CDN_CACHE = `keepnext-cdn-${VERSION}`;
 

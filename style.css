@@ -50,7 +50,7 @@
 }
 #okus-splash .okus-logo svg { width: 100%; height: 100%; overflow: visible; }
 #okus-splash .okus-ring  { stroke-dasharray: 265; stroke-dashoffset: 265; animation: okusDraw 1.1s ease 0.1s forwards; }
-#okus-splash .okus-prism { stroke-dasharray: 185; stroke-dashoffset: 185; animation: okusDraw 0.95s cubic-bezier(0.65, 0, 0.35, 1) 0.4s forwards; }
+#okus-splash .okus-prism { stroke-dasharray: 185; stroke-dashoffset: 185; animation: okusDraw 0.95s cubic-bezier(0.65, 0, 0.35, 1) 0.4s forwards, okusSolid 0.01s linear 1.36s forwards; }
 #okus-splash .okus-core  { transform-origin: 50px 50px; transform: scale(0); opacity: 0; animation: okusPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.95s forwards; }
 
 #okus-splash .okus-wordmark-wrap { margin-top: clamp(26px, 6vw, 32px); overflow: hidden; }
@@ -87,6 +87,7 @@
 }
 
 @keyframes okusDraw   { to { stroke-dashoffset: 0; } }
+@keyframes okusSolid  { to { stroke-dasharray: none; stroke-dashoffset: 0; } }
 @keyframes okusPop    { to { transform: scale(1); opacity: 1; } }
 @keyframes okusReveal { to { opacity: 1; transform: translateY(0); } }
 @keyframes okusFade   { to { opacity: 1; } }

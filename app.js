@@ -1250,7 +1250,7 @@
       document.documentElement.classList.toggle('dark', isDark);
       localStorage.setItem('keepnext_dark', isDark ? '1' : '0');
       const meta = $('themeColorMeta');
-      if (meta) meta.setAttribute('content', isDark ? '#0a0a0c' : '#f8fafc');
+      if (meta && !document.getElementById('okus-splash')) meta.setAttribute('content', isDark ? '#0a0a0c' : '#f8fafc');
       $('themeToggleBtn').innerHTML = isDark ? '<i data-lucide="sun" class="w-5 h-5"></i>' : '<i data-lucide="moon" class="w-5 h-5"></i>';
       if (window.lucide) lucide.createIcons();
     }
