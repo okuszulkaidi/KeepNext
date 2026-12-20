@@ -19,7 +19,7 @@
   <!-- Font (link + preconnect, tidak memblokir render seperti @import) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Syne:wght@800&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@600;700;800&family=Syne:wght@800&display=swap" />
 
   <!-- Library dengan versi tetap (di-cache oleh sw.js untuk mode offline) -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -28,81 +28,167 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <link rel="stylesheet" href="./style.css" />
   <style>
-    /* Integrated Header Branding: OKUS */
+    /* =====================================================================
+       Integrated Search Bar Branding: OK + OKUS (Gaya Google Keep)
+       ===================================================================== */
+    :root {
+      --ok-text: #1f1f1f;
+      --ok-muted: #5f6368;
+      --ok-k: #1f1f1f;
+      --ok-font: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .dark {
+      --ok-text: #e8eaed;
+      --ok-muted: #9aa0a6;
+      --ok-k: #ffffff;
+    }
+
     #searchBarPill {
       position: relative;
       overflow: hidden;
     }
-    #okusHeaderSplash {
+
+    /* Slot tengah tempat animasi Google Keep berlangsung */
+    .keep-stage {
+      position: relative;
+      flex: 1;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    /* Input asli tetap full area & bisa langsung diketik */
+    #searchInput {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      outline: none;
+      transition: opacity 0.2s ease;
+    }
+    #searchInput::placeholder {
+      color: transparent;
+    }
+    .keep-stage.is-typing #searchInput::placeholder {
+      color: #94a3b8;
+    }
+    .dark .keep-stage.is-typing #searchInput::placeholder {
+      color: #64748b;
+    }
+
+    /* Overlay animasi (tidak menghalangi klik/ketik ke input) */
+    #keepAnimOverlay {
       position: absolute;
       inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
       pointer-events: none;
-      opacity: 1;
-      transform: translateY(0);
-      transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-                  transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 1;
+      transition: opacity 0.2s ease;
     }
-    #searchBarPill.okus-ready #okusHeaderSplash {
+    .keep-stage.is-typing #keepAnimOverlay {
       opacity: 0;
-      transform: translateY(-10px);
     }
-    #okusHeaderLogo {
-      width: 18px;
-      height: 18px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      animation: okusHeaderSpin 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .okus-h-outer {
-      width: 12px;
-      height: 12px;
-      border: 1.8px solid #1e293b;
-      transform: rotate(45deg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .dark .okus-h-outer {
-      border-color: #f8fafc;
-    }
-    .okus-h-inner {
-      width: 5px;
-      height: 5px;
-      background-color: #1e293b;
-    }
-    .dark .okus-h-inner {
-      background-color: #f8fafc;
-    }
-    .okus-h-text {
+
+    /* Layer 1: Placeholder "Telusuri KeepNext" */
+    .keep-placeholder {
+      position: absolute;
       font-family: 'Inter', sans-serif;
-      font-size: 12.5px;
-      font-weight: 600;
-      letter-spacing: 0.34em;
-      padding-left: 0.34em;
-      color: #1e293b;
-    }
-    .dark .okus-h-text {
-      color: #f8fafc;
-    }
-    #searchInput {
+      font-size: 14.5px;
+      font-weight: 400;
+      color: var(--ok-muted);
+      letter-spacing: 0.01em;
+      white-space: nowrap;
       opacity: 0;
-      transform: translateY(6px);
-      transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.08s,
-                  transform 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+      transform: translate3d(0, 10px, 0);
+      will-change: transform, opacity;
     }
-    #searchBarPill.okus-ready #searchInput {
-      opacity: 1;
-      transform: translateY(0);
+
+    /* Layer 2: Brand Logo OK + OKUS */
+    .ok-keep-brand {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      user-select: none;
+      will-change: transform, opacity;
     }
-    @keyframes okusHeaderSpin {
-      from { opacity: 0; transform: rotate(-45deg) scale(0.75); }
-      to   { opacity: 1; transform: rotate(0deg) scale(1); }
+    .ok-keep-logo {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      will-change: transform, opacity;
+    }
+    .ok-keep-logo svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .ok-ring-spin {
+      transform-origin: 20px 20px;
+      animation: okRingSlow 14s linear infinite;
+    }
+    @keyframes okRingSlow {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    .ok-keep-text {
+      font-family: var(--ok-font);
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.12em;
+      color: var(--ok-text);
+      display: inline-flex;
+      align-items: center;
+      line-height: 1;
+    }
+    .ok-keep-text .ch {
+      display: inline-block;
+      will-change: transform, opacity;
+    }
+
+    /* Animasi aktif (siklus 6.2 detik) */
+    .anim-keep .keep-placeholder {
+      animation: keepPlaceholderAnim 6.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .anim-keep .ok-keep-logo {
+      animation: keepLogoAnim 6.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .anim-keep .ok-keep-text .ch {
+      animation: keepCharAnim 6.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .anim-keep .ok-keep-text .ch:nth-child(1) { animation-delay: 0.04s; }
+    .anim-keep .ok-keep-text .ch:nth-child(2) { animation-delay: 0.08s; }
+    .anim-keep .ok-keep-text .ch:nth-child(3) { animation-delay: 0.12s; }
+    .anim-keep .ok-keep-text .ch:nth-child(4) { animation-delay: 0.16s; }
+
+    @keyframes keepPlaceholderAnim {
+      0%, 26% { opacity: 1; transform: translate3d(0, 0, 0); }
+      35%, 80% { opacity: 0; transform: translate3d(0, -12px, 0); }
+      81% { opacity: 0; transform: translate3d(0, 12px, 0); }
+      92%, 100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes keepLogoAnim {
+      0%, 30% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.75); }
+      40% { opacity: 1; transform: translate3d(0, -1.5px, 0) scale(1.06); }
+      46%, 74% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      82%, 100% { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.85); }
+    }
+
+    @keyframes keepCharAnim {
+      0%, 30% { opacity: 0; transform: translate3d(0, 10px, 0); }
+      40% { opacity: 1; transform: translate3d(0, -1.5px, 0); }
+      46%, 74% { opacity: 1; transform: translate3d(0, 0, 0); }
+      82%, 100% { opacity: 0; transform: translate3d(0, -10px, 0); }
     }
   </style>
 </head>
@@ -140,31 +226,51 @@
   <header class="sticky top-0 z-30 bg-slate-50/90 dark:bg-oled/90 backdrop-blur-md px-3 pt-3 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
     <div class="max-w-7xl mx-auto">
       <div id="searchBarPill" class="flex items-center gap-2 bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-full px-3 py-2 shadow-sm">
-        <!-- Integrated OKUS Branding (presisi di tengah search bar) -->
-        <div id="okusHeaderSplash" aria-hidden="true">
-          <div id="okusHeaderLogo">
-            <div class="okus-h-outer"><div class="okus-h-inner"></div></div>
-          </div>
-          <span class="okus-h-text">OKUS</span>
-        </div>
-
         <button id="menuBtn" class="relative z-10 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Menu">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
 
-        <input id="searchInput" type="text" placeholder="Telusuri KeepNext"
-          class="relative z-10 flex-1 bg-transparent outline-none text-sm sm:text-base placeholder-slate-400 dark:placeholder-slate-500 min-w-0" />
+        <!-- Stage Tengah: Input + Animasi OK + OKUS ala Google Keep -->
+        <div class="keep-stage anim-keep" id="keepStage">
+          <div id="keepAnimOverlay" aria-hidden="true">
+            <span class="keep-placeholder">Telusuri KeepNext</span>
+            <div class="ok-keep-brand" id="okKeepBrand">
+              <div class="ok-keep-logo">
+                <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="okKeepGrad" x1="4" y1="20" x2="36" y2="20" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#38bdf8" />
+                      <stop offset="52%" stop-color="#60a5fa" />
+                      <stop offset="100%" stop-color="#818cf8" />
+                    </linearGradient>
+                  </defs>
+                  <g class="ok-ring-spin">
+                    <path d="M 20 5 A 15 15 0 1 0 33.4 13.2" stroke="url(#okKeepGrad)" stroke-width="3.6" stroke-linecap="round" />
+                    <path d="M 24.8 5.8 A 15 15 0 0 1 29.8 8.7" stroke="url(#okKeepGrad)" stroke-width="3.6" stroke-linecap="round" />
+                  </g>
+                  <path d="M16.2 13.8V26.2M24.2 14L17.4 20.1L24.2 26.2" stroke="var(--ok-k)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <div class="ok-keep-text">
+                <span class="ch">O</span><span class="ch">K</span><span class="ch">U</span><span class="ch">S</span>
+              </div>
+            </div>
+          </div>
+
+          <input id="searchInput" type="text" placeholder="Telusuri KeepNext"
+            class="text-sm sm:text-base min-w-0" />
+        </div>
 
         <div id="syncBadge" class="hidden sm:flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
           <span id="syncText">Live</span>
         </div>
 
-        <button id="viewToggleBtn" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Ganti Tampilan">
+        <button id="viewToggleBtn" class="relative z-10 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Ganti Tampilan">
           <i data-lucide="layout-list" class="w-5 h-5"></i>
         </button>
 
-        <button id="themeToggleBtn" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Dark / Light Mode">
+        <button id="themeToggleBtn" class="relative z-10 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Dark / Light Mode">
           <i data-lucide="moon" class="w-5 h-5"></i>
         </button>
       </div>
