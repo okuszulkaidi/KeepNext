@@ -94,9 +94,10 @@
       opacity: 0;
     }
 
-    /* Layer 1: Placeholder "Telusuri KeepNext" */
+    /* Layer 1: Placeholder "Telusuri KeepNext" — rata kiri */
     .keep-placeholder {
       position: absolute;
+      left: 0;
       font-family: 'Inter', sans-serif;
       font-size: 14.5px;
       font-weight: 400;
@@ -104,11 +105,11 @@
       letter-spacing: 0.01em;
       white-space: nowrap;
       opacity: 0;
-      transform: translate3d(0, 10px, 0);
+      transform: translate3d(0, 8px, 0);
       will-change: transform, opacity;
     }
 
-    /* Layer 2: Brand Logo OK + OKUS */
+    /* Layer 2: Brand Logo OK + OKUS — tetap di tengah */
     .ok-keep-brand {
       position: absolute;
       display: inline-flex;
@@ -131,11 +132,12 @@
       height: 100%;
       display: block;
     }
+    /* Cincin muter 1x halus lalu berhenti */
     .ok-ring-spin {
       transform-origin: 20px 20px;
-      animation: okRingSlow 14s linear infinite;
+      animation: okRingOnce 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    @keyframes okRingSlow {
+    @keyframes okRingOnce {
       from { transform: rotate(0deg); }
       to   { transform: rotate(360deg); }
     }
@@ -155,40 +157,49 @@
       will-change: transform, opacity;
     }
 
-    /* Animasi aktif (siklus 6.2 detik) */
-    .anim-keep .keep-placeholder {
-      animation: keepPlaceholderAnim 6.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-    }
+    /* Main 1x saat baru dibuka (total 3.2 detik), lalu berhenti di "Telusuri KeepNext" */
     .anim-keep .ok-keep-logo {
-      animation: keepLogoAnim 6.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      animation: keepLogoOnce 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .anim-keep .ok-keep-text .ch {
-      animation: keepCharAnim 6.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      animation: keepCharOnce 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .anim-keep .ok-keep-text .ch:nth-child(1) { animation-delay: 0.04s; }
     .anim-keep .ok-keep-text .ch:nth-child(2) { animation-delay: 0.08s; }
     .anim-keep .ok-keep-text .ch:nth-child(3) { animation-delay: 0.12s; }
     .anim-keep .ok-keep-text .ch:nth-child(4) { animation-delay: 0.16s; }
 
-    @keyframes keepPlaceholderAnim {
-      0%, 26% { opacity: 1; transform: translate3d(0, 0, 0); }
-      35%, 80% { opacity: 0; transform: translate3d(0, -12px, 0); }
-      81% { opacity: 0; transform: translate3d(0, 12px, 0); }
-      92%, 100% { opacity: 1; transform: translate3d(0, 0, 0); }
+    .anim-keep .keep-placeholder {
+      animation: keepPlaceholderIn 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    @keyframes keepLogoAnim {
-      0%, 30% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.75); }
-      40% { opacity: 1; transform: translate3d(0, -1.5px, 0) scale(1.06); }
-      46%, 74% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-      82%, 100% { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.85); }
+    /* Saat selesai / sudah pernah main, langsung tampil diam */
+    .keep-stage.anim-done .ok-keep-brand {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .keep-stage.anim-done .keep-placeholder {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
     }
 
-    @keyframes keepCharAnim {
-      0%, 30% { opacity: 0; transform: translate3d(0, 10px, 0); }
-      40% { opacity: 1; transform: translate3d(0, -1.5px, 0); }
-      46%, 74% { opacity: 1; transform: translate3d(0, 0, 0); }
-      82%, 100% { opacity: 0; transform: translate3d(0, -10px, 0); }
+    @keyframes keepLogoOnce {
+      0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.8); }
+      18% { opacity: 1; transform: translate3d(0, -1px, 0) scale(1.04); }
+      28%, 62% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      78%, 100% { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.85); }
+    }
+
+    @keyframes keepCharOnce {
+      0% { opacity: 0; transform: translate3d(0, 8px, 0); }
+      18% { opacity: 1; transform: translate3d(0, -1px, 0); }
+      28%, 62% { opacity: 1; transform: translate3d(0, 0, 0); }
+      78%, 100% { opacity: 0; transform: translate3d(0, -10px, 0); }
+    }
+
+    @keyframes keepPlaceholderIn {
+      0%, 66% { opacity: 0; transform: translate3d(0, 10px, 0); }
+      88%, 100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
   </style>
 </head>

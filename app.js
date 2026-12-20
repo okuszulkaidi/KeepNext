@@ -1360,16 +1360,28 @@
 
     if (window.lucide) lucide.createIcons();
 
-    // Integrated Search Bar Branding: OK + OKUS (Gaya Google Keep)
+    // Integrated Search Bar Branding: OK + OKUS (Main 1x saat dibuka, lalu diam)
     (function initKeepSearchBranding() {
       const stage = $('keepStage');
       const input = $('searchInput');
       if (!stage || !input) return;
 
+      let animFinished = false;
+      const doneTimer = setTimeout(() => {
+        animFinished = true;
+        stage.classList.remove('anim-keep');
+        stage.classList.add('anim-done');
+      }, 3400);
+
       const updateBrandState = () => {
         const isTyping = document.activeElement === input || input.value.trim().length > 0;
         stage.classList.toggle('is-typing', isTyping);
-        stage.classList.toggle('anim-keep', !isTyping);
+        if (isTyping && !animFinished) {
+          clearTimeout(doneTimer);
+          animFinished = true;
+          stage.classList.remove('anim-keep');
+          stage.classList.add('anim-done');
+        }
       };
 
       input.addEventListener('focus', updateBrandState);
