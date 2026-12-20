@@ -152,10 +152,35 @@
     </div>
   </main>
 
-  <!-- FLOATING ACTION BUTTON (+) -->
-  <button id="fabAddBtn" class="fixed bottom-6 right-6 z-30 w-14 h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center transition transform active:scale-95">
-    <i data-lucide="plus" class="w-7 h-7"></i>
-  </button>
+  <!-- SPEED-DIAL BACKDROP -->
+  <div id="fabBackdrop" class="fixed inset-0 bg-black/25 backdrop-blur-[2px] z-30 hidden opacity-0 transition-opacity duration-200"></div>
+
+  <!-- FLOATING ACTION BUTTON (+) SPEED-DIAL ALA GOOGLE KEEP -->
+  <div class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
+    <div id="fabMenu" class="hidden flex-col items-end gap-2.5 mb-1">
+      <button id="fabImageBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
+        <span>Gambar</span>
+        <span class="w-8 h-8 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-sm">
+          <i data-lucide="image" class="w-4 h-4"></i>
+        </span>
+      </button>
+      <button id="fabSmartVarBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
+        <span>Smart Variable</span>
+        <span class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="braces" class="w-4 h-4"></i>
+        </span>
+      </button>
+      <button id="fabTextBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
+        <span>Teks</span>
+        <span class="w-8 h-8 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-sm">
+          <i data-lucide="type" class="w-4 h-4"></i>
+        </span>
+      </button>
+    </div>
+    <button id="fabAddBtn" type="button" class="w-14 h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl shadow-indigo-600/30 flex items-center justify-center transition-transform duration-200 active:scale-95">
+      <i id="fabIcon" data-lucide="plus" class="w-7 h-7 transition-transform duration-200"></i>
+    </button>
+  </div>
 
   <!-- SIDEBAR DRAWER -->
   <div id="drawerBackdrop" class="fixed inset-0 bg-black/40 z-40 hidden opacity-0 transition-opacity duration-200"></div>
@@ -243,6 +268,13 @@
 
         <div id="modalImagesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 empty:hidden"></div>
 
+        <div id="smartVarDetectBar" class="hidden mb-2 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
+            <span id="smartVarDetectText" class="text-xs font-medium text-indigo-700 dark:text-indigo-300 truncate">Tempel prompt dari AI — variabel otomatis terdeteksi</span>
+          </div>
+          <button id="normalizeVarsBtn" type="button" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">Rapikan {{}}</button>
+        </div>
         <textarea id="noteContent" rows="1" placeholder="Tulis catatan..."
           class="w-full bg-transparent text-base outline-none resize-none overflow-hidden leading-relaxed placeholder-slate-400/80 min-h-[45vh] sm:min-h-[260px]"></textarea>
       </div>
@@ -659,22 +691,83 @@
       }
     };
 
+    const SMART_VAR_REGEX = /\{\{\s*([^{}\n]{1,60}?)\s*\}\}|\[\s*([^\[\]\n]{1,60}?)\s*\]|\{\s*([^{}\n]{1,40}?)\s*\}|<\s*([^<>\n]{1,40}?)\s*>/g;
+    function extractSmartVars(text = '') {
+      const seen = new Map();
+      const ignore = new Set(['x', ' ', 'script', '/script', 'br', 'b', '/b', 'i', '/i', 'div', '/div', 'span', '/span', 'p', '/p']);
+      for (const m of text.matchAll(SMART_VAR_REGEX)) {
+        const full = m[0];
+        const raw = (m[1] || m[2] || m[3] || m[4] || '').trim();
+        if (!raw || raw.length < 2) continue;
+        const norm = raw.toLowerCase();
+        if (ignore.has(norm)) continue;
+        if (full.startsWith('[') && /^(x| )$/i.test(raw)) continue;
+        if (!seen.has(norm)) seen.set(norm, { raw, norm, samples: [full] });
+        else if (!seen.get(norm).samples.includes(full)) seen.get(norm).samples.push(full);
+      }
+      return [...seen.values()];
+    }
+    function normalizeSmartVars(text = '') {
+      return text.replace(SMART_VAR_REGEX, (full, g1, g2, g3, g4) => {
+        const raw = (g1 || g2 || g3 || g4 || '').trim();
+        if (!raw || raw.length < 2) return full;
+        if (full.startsWith('[') && /^(x| )$/i.test(raw)) return full;
+        if (full.startsWith('<') && /^(script|\/?br|\/?b|\/?i|\/?div|\/?span|\/?p)$/i.test(raw)) return full;
+        return `{{${raw}}}`;
+      });
+    }
+    function getVarMemory() {
+      try { return JSON.parse(localStorage.getItem('keepnext_var_memory') || '{}'); } catch { return {}; }
+    }
+    function saveVarMemory(mem) {
+      try { localStorage.setItem('keepnext_var_memory', JSON.stringify(mem)); } catch {}
+    }
+    let pendingVarItems = [];
+    function updateSmartVarDetectBar() {
+      const bar = $('smartVarDetectBar');
+      if (!bar) return;
+      const text = $('noteContent').value || '';
+      const vars = extractSmartVars(text);
+      const isActive = window._smartVarEditorMode || vars.length > 0;
+      bar.classList.toggle('hidden', !isActive);
+      bar.classList.toggle('flex', isActive);
+      if (vars.length > 0) {
+        $('smartVarDetectText').textContent = `Terdeteksi ${vars.length} variabel: ${vars.slice(0, 4).map(v => v.raw).join(', ')}${vars.length > 4 ? '...' : ''}`;
+        const hasOtherFormat = vars.some(v => v.samples.some(s => !s.startsWith('{{')));
+        $('normalizeVarsBtn').classList.toggle('hidden', !hasOtherFormat);
+      } else {
+        $('smartVarDetectText').textContent = 'Tempel prompt dari AI — variabel [..], {..}, {{..}}, <..> otomatis terdeteksi';
+        $('normalizeVarsBtn').classList.add('hidden');
+      }
+    }
+    $('normalizeVarsBtn').onclick = () => {
+      $('noteContent').value = normalizeSmartVars($('noteContent').value || '');
+      autoResizeTextarea();
+      updateSmartVarDetectBar();
+      showToast('Semua variabel dirapikan ke {{...}}');
+    };
+    $('noteContent').addEventListener('input', updateSmartVarDetectBar);
+
     function handleSmartCopy(text) {
       if (!text) return showToast('Teks kosong');
-      const matches = [...new Set([...text.matchAll(/\{\{(.*?)\}\}/g)].map(m => m[1].trim()))];
-      if (matches.length === 0) {
+      const vars = extractSmartVars(text);
+      if (vars.length === 0) {
         copyTextSafe(text).then(ok => showToast(ok ? 'Tersalin ke clipboard!' : 'Gagal menyalin'));
         return;
       }
       pendingVarText = text;
+      pendingVarItems = vars;
+      const mem = getVarMemory();
       const container = $('varInputsContainer');
-      container.innerHTML = matches.map(v => `
+      container.innerHTML = vars.map(v => {
+        const lastVal = mem[v.norm] || '';
+        return `
         <div>
-          <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 block mb-1">${escapeHtml(v)}</label>
-          <input data-var="${escapeHtml(v)}" type="text" placeholder="Masukkan ${escapeHtml(v)}..."
+          <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 block mb-1">${escapeHtml(v.raw)}</label>
+          <input data-var-norm="${escapeHtml(v.norm)}" type="text" value="${escapeHtml(lastVal)}" placeholder="Masukkan ${escapeHtml(v.raw)}..."
             class="var-input w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500" />
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
       $('varModal').classList.remove('hidden');
       $('varModal').classList.add('flex');
       container.querySelector('input')?.focus();
@@ -682,11 +775,18 @@
 
     $('confirmVarCopyBtn').onclick = () => {
       let result = pendingVarText;
+      const mem = getVarMemory();
       document.querySelectorAll('.var-input').forEach(inp => {
-        const key = inp.dataset.var;
-        const val = inp.value.trim() || `{{${key}}}`;
-        result = result.replaceAll(new RegExp(`\{\{\s*${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\s*\}\}`, 'g'), val);
+        const norm = inp.dataset.varNorm;
+        const val = inp.value.trim();
+        const item = pendingVarItems.find(x => x.norm === norm);
+        if (!item) return;
+        if (val) {
+          mem[norm] = val;
+          item.samples.forEach(s => { result = result.split(s).join(val); });
+        }
       });
+      saveVarMemory(mem);
       copyTextSafe(result).then(ok => {
         showToast(ok ? 'Prompt final tersalin!' : 'Gagal menyalin');
         $('varModal').classList.add('hidden');
@@ -992,7 +1092,20 @@
       $('noteModal').classList.remove('flex');
     }
 
-    $('fabAddBtn').onclick = () => openNoteModal(null);
+    let fabOpen = false;
+    function toggleFabMenu(force) {
+      fabOpen = typeof force === 'boolean' ? force : !fabOpen;
+      $('fabMenu').classList.toggle('hidden', !fabOpen);
+      $('fabMenu').classList.toggle('flex', fabOpen);
+      $('fabBackdrop').classList.toggle('hidden', !fabOpen);
+      requestAnimationFrame(() => $('fabBackdrop').classList.toggle('opacity-100', fabOpen));
+      $('fabIcon').style.transform = fabOpen ? 'rotate(45deg)' : 'rotate(0deg)';
+    }
+    $('fabAddBtn').onclick = () => toggleFabMenu();
+    $('fabBackdrop').onclick = () => toggleFabMenu(false);
+    $('fabTextBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); };
+    $('fabSmartVarBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = true; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('noteContent').focus(), 120); };
+    $('fabImageBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('imageUploadInput').click(), 120); };
     $('closeModalBtn').onclick = closeNoteModal;
     $('noteModal').onclick = (e) => { if (e.target === $('noteModal')) closeNoteModal(); };
 
@@ -1029,13 +1142,74 @@
     };
     $('modalCopyBtn').onclick = () => handleSmartCopy($('noteContent').value || $('noteTitle').value);
 
+    let quickTagsDraft = [];
+    function suggestTagsForNote(title, content) {
+      const text = `${title} ${content}`.toLowerCase();
+      const sugg = new Set();
+      if (/\b(rpp|modul ajar|soal|kelas|siswa|kurikulum|ujian|matematika|guru)\b/.test(text)) sugg.add('Sekolah');
+      if (/\b(rpp|modul ajar|alokasi waktu|capaian pembelajaran)\b/.test(text)) sugg.add('RPP');
+      if (/\b(soal|pilihan ganda|essai|kunci jawaban)\b/.test(text)) sugg.add('Soal');
+      if (/\b(saham|trading|equity|emiten|investor|dividen|ihsg)\b/.test(text)) sugg.add('Saham');
+      if (/\b(prompt|bertindak sebagai|buatkan|ai|chatgpt|gemini)\b/.test(text)) sugg.add('Prompt');
+      if (extractSmartVars(content).length > 0) sugg.add('SmartVar');
+      if (/\b(function|const |let |var |<script|html|css)\b/.test(text)) sugg.add('Kode');
+      notes.forEach(n => (n.tags || []).forEach(t => { if (sugg.size < 8) sugg.add(t); }));
+      return [...sugg].slice(0, 8);
+    }
+    function renderQuickTagPopup(title, content) {
+      const selEl = $('quickTagSelected');
+      selEl.innerHTML = quickTagsDraft.map(t => `
+        <button type="button" data-rm="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1">#${escapeHtml(t)} <span>×</span></button>
+      `).join('');
+      selEl.querySelectorAll('button').forEach(b => b.onclick = () => {
+        quickTagsDraft = quickTagsDraft.filter(x => x !== b.dataset.rm);
+        renderQuickTagPopup(title, content);
+      });
+      const suggEl = $('quickTagSuggestions');
+      const suggs = suggestTagsForNote(title, content).filter(t => !quickTagsDraft.includes(t));
+      suggEl.innerHTML = suggs.map(t => `
+        <button type="button" data-add="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-slate-700 dark:text-slate-200 text-xs font-medium">+ #${escapeHtml(t)}</button>
+      `).join('') || '<span class="text-xs text-slate-400">Tidak ada saran lain</span>';
+      suggEl.querySelectorAll('button').forEach(b => b.onclick = () => {
+        const val = b.dataset.add;
+        if (!quickTagsDraft.includes(val)) quickTagsDraft.push(val);
+        renderQuickTagPopup(title, content);
+      });
+    }
+    function finalizeSaveNote(tagsToSave) {
+      const title = $('noteTitle').value.trim();
+      const content = $('noteContent').value.trim();
+      saveNoteToFirebase({ ...draftNote, title, content, tags: tagsToSave, type: autoDetectType(content) });
+      $('quickTagModal').classList.add('hidden');
+      $('quickTagModal').classList.remove('flex');
+      window._smartVarEditorMode = false;
+      closeNoteModal();
+      showToast('Catatan tersimpan & tersinkron!');
+    }
     $('saveNoteBtn').onclick = () => {
       const title = $('noteTitle').value.trim();
       const content = $('noteContent').value.trim();
       if (!title && !content && !(draftNote.images || []).length) { closeNoteModal(); return; }
-      saveNoteToFirebase({ ...draftNote, title, content, type: autoDetectType(content) });
-      closeNoteModal();
-      showToast('Catatan tersimpan & tersinkron!');
+      quickTagsDraft = [...(draftNote.tags || [])];
+      $('quickTagInput').value = '';
+      renderQuickTagPopup(title, content);
+      $('quickTagModal').classList.remove('hidden');
+      $('quickTagModal').classList.add('flex');
+    };
+    $('quickTagAddBtn').onclick = () => {
+      const v = $('quickTagInput').value.trim().replace(/^#+/, '');
+      if (v && !quickTagsDraft.includes(v)) quickTagsDraft.push(v);
+      $('quickTagInput').value = '';
+      renderQuickTagPopup($('noteTitle').value, $('noteContent').value);
+    };
+    $('quickTagInput').onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); $('quickTagAddBtn').click(); }
+    };
+    $('quickTagConfirmBtn').onclick = () => finalizeSaveNote(quickTagsDraft);
+    $('quickTagSkipBtn').onclick = () => finalizeSaveNote(draftNote.tags || []);
+    $('closeQuickTagModal').onclick = () => {
+      $('quickTagModal').classList.add('hidden');
+      $('quickTagModal').classList.remove('flex');
     };
 
     $('imageUploadInput').onchange = async (e) => {
@@ -1205,5 +1379,33 @@
 
     if (window.lucide) lucide.createIcons();
   </script>
+
+  <!-- POPUP TAG KECIL & CEPAT SAAT SAVE -->
+  <div id="quickTagModal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-3">
+    <div class="w-full max-w-sm bg-white dark:bg-oledCard rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="tag" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Tambahkan Tag?</h3>
+        </div>
+        <button id="closeQuickTagModal" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="quickTagSelected" class="flex flex-wrap gap-1.5 min-h-[24px]"></div>
+      <div class="flex gap-2">
+        <input id="quickTagInput" type="text" placeholder="Ketik tag baru..." class="flex-1 px-3 py-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button id="quickTagAddBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold hover:bg-slate-300 dark:hover:bg-slate-600">+</button>
+      </div>
+      <div>
+        <div class="text-[11px] font-semibold text-slate-400 mb-1.5">Saran otomatis:</div>
+        <div id="quickTagSuggestions" class="flex flex-wrap gap-1.5"></div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="quickTagSkipBtn" type="button" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">Lewati</button>
+        <button id="quickTagConfirmBtn" type="button" class="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white">Simpan</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

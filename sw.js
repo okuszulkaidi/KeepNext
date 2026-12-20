@@ -1,4 +1,4 @@
-const CACHE_NAME = 'keepnext-v12';
+const CACHE_NAME = 'keepnext-v13';
 const ASSETS = [
   './',
   './index.html',
