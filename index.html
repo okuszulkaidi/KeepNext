@@ -2,8 +2,19 @@
 <html lang="id" class="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>KeepNext v11 — Prompt, Code & Media Hub</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>KeepNext</title>
+
+  <!-- PWA Full-Screen & Branding -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <meta name="theme-color" id="themeColorMeta" content="#f8fafc" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="KeepNext" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -46,6 +57,33 @@
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-oled dark:text-slate-100 min-h-screen pb-24 transition-colors duration-200">
+
+  <!-- AUTH OVERLAY (GOOGLE LOGIN) -->
+  <div id="authScreen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-50 dark:bg-oled px-6 transition-opacity duration-300">
+    <div class="w-full max-w-sm bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-2xl text-center">
+      <img src="./icon.png" alt="KUS Logo" class="w-20 h-20 mx-auto rounded-2xl shadow-lg object-cover mb-5 border border-slate-200/60 dark:border-slate-700/60" />
+      <h1 class="text-2xl font-bold tracking-tight mb-1">KeepNext</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-7">Prompt, Code & Media Hub Pribadi</p>
+
+      <div id="authLoading" class="py-3 text-sm text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
+        <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+        <span>Memeriksa sesi login...</span>
+      </div>
+
+      <button id="googleLoginBtn" class="hidden w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-3 transition">
+        <svg class="w-5 h-5 bg-white rounded-full p-0.5" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+          <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+        <span>Masuk dengan Google</span>
+      </button>
+
+      <p id="authError" class="hidden mt-4 text-xs font-medium text-rose-500 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-xl"></p>
+      <p class="mt-6 text-[11px] text-slate-400">Akses terkunci untuk akun terdaftar.</p>
+    </div>
+  </div>
 
   <!-- TOP HEADER & SEARCH BAR -->
   <header class="sticky top-0 z-30 bg-slate-50/90 dark:bg-oled/90 backdrop-blur-md px-3 pt-3 pb-2 border-b border-slate-200/60 dark:border-slate-800/60">
@@ -123,11 +161,11 @@
   <div id="drawerBackdrop" class="fixed inset-0 bg-black/40 z-40 hidden opacity-0 transition-opacity duration-200"></div>
   <aside id="drawer" class="fixed top-0 left-0 bottom-0 w-72 bg-white dark:bg-oledCard z-50 transform -translate-x-full transition-transform duration-200 shadow-2xl flex flex-col">
     <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow">K</div>
+      <div class="flex items-center gap-3">
+        <img src="./icon.png" alt="KUS" class="w-10 h-10 rounded-xl shadow object-cover border border-slate-200/60 dark:border-slate-700/60" />
         <div>
-          <h1 class="font-bold text-lg leading-tight">KeepNext v11</h1>
-          <p class="text-[11px] text-slate-400">Firebase RTDB Live</p>
+          <h1 class="font-bold text-lg leading-tight">KeepNext</h1>
+          <p class="text-[11px] text-slate-400">v12 • Private Cloud</p>
         </div>
       </div>
       <button id="closeDrawerBtn" class="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -135,7 +173,7 @@
       </button>
     </div>
 
-    <nav class="p-3 space-y-1 flex-1">
+    <nav class="p-3 space-y-1 flex-1 overflow-y-auto">
       <button data-nav="notes" class="nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
         <i data-lucide="lightbulb" class="w-4 h-4"></i> Catatan
       </button>
@@ -157,7 +195,19 @@
       </div>
     </nav>
 
-
+    <!-- USER PROFILE & LOGOUT -->
+    <div id="userProfileBox" class="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img id="userAvatar" src="./icon.png" alt="User" class="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" />
+        <div class="min-w-0">
+          <p id="userName" class="text-xs font-semibold truncate">Pengguna</p>
+          <p id="userEmail" class="text-[10px] text-slate-400 truncate">-</p>
+        </div>
+      </div>
+      <button id="logoutBtn" class="p-2 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex-shrink-0" title="Keluar">
+        <i data-lucide="log-out" class="w-4 h-4"></i>
+      </button>
+    </div>
   </aside>
 
   <!-- NOTE EDITOR MODAL -->
@@ -195,8 +245,6 @@
 
         <textarea id="noteContent" rows="1" placeholder="Tulis catatan..."
           class="w-full bg-transparent text-base outline-none resize-none overflow-hidden leading-relaxed placeholder-slate-400/80 min-h-[45vh] sm:min-h-[260px]"></textarea>
-
-
       </div>
 
       <div class="px-4 py-3 border-t border-black/5 dark:border-white/5 flex flex-wrap items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.02]">
@@ -205,6 +253,9 @@
             <i data-lucide="image-plus" class="w-4 h-4"></i>
             <input id="imageUploadInput" type="file" accept="image/*" multiple class="hidden" />
           </label>
+          <button id="openInsertVarBtn" type="button" class="px-2.5 py-1.5 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 transition flex items-center gap-1 text-xs font-mono font-semibold" title="Sisipkan Smart Variable">
+            <span>{{}}</span>
+          </button>
           <div id="colorPalette" class="flex items-center gap-1.5 ml-1"></div>
         </div>
 
@@ -223,7 +274,36 @@
     </div>
   </div>
 
-  <!-- SMART VARIABLE PROMPT MODAL -->
+  <!-- POPUP INSERT SMART VARIABLE (SAAT BUAT/EDIT) -->
+  <div id="insertVarModal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i data-lucide="braces" class="w-4 h-4 text-indigo-500"></i> Sisipkan Smart Variable
+        </h3>
+        <button id="closeInsertVarModal" class="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Pilih cepat atau ketik nama variabel baru:</p>
+      <div class="flex flex-wrap gap-1.5 mb-3">
+        <button type="button" data-quick-var="topik" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{topik}}</button>
+        <button type="button" data-quick-var="gaya" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{gaya}}</button>
+        <button type="button" data-quick-var="target" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{target}}</button>
+        <button type="button" data-quick-var="bahasa" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{bahasa}}</button>
+        <button type="button" data-quick-var="nama" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{nama}}</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="customVarNameInput" type="text" placeholder="Nama variabel custom..."
+          class="flex-1 px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button id="confirmInsertVarBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow">
+          Sisipkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMART VARIABLE PROMPT MODAL (SAAT COPY) -->
   <div id="varModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
     <div class="w-full max-w-md bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-3">
@@ -264,9 +344,27 @@
     <span id="toastMsg">Tersalin!</span>
   </div>
 
-  <script>
-    const FIREBASE_DB_URL = "https://keep-next-level-default-rtdb.asia-southeast1.firebasedatabase.app";
-    const NOTES_ENDPOINT = `${FIREBASE_DB_URL}/notes.json`;
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCZ1Eixf69fg6BS4ZvwQ6RAYvEdEnSTtaQ",
+      authDomain: "keep-next-level.firebaseapp.com",
+      databaseURL: "https://keep-next-level-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "keep-next-level",
+      storageBucket: "keep-next-level.firebasestorage.app",
+      messagingSenderId: "54798761949",
+      appId: "1:54798761949:web:d4e0a27e8c475b9242c034"
+    };
+
+    const ALLOWED_EMAIL = "okuszulkaidi@gmail.com";
+    const FIREBASE_DB_URL = firebaseConfig.databaseURL;
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const provider = new GoogleAuthProvider();
+    let currentUser = null;
 
     const COLORS = [
       { id: 'default', label: 'Default', light: 'bg-white border-slate-200', dark: 'dark:bg-oledCard dark:border-slate-800', dot: 'bg-slate-200 dark:bg-slate-600' },
@@ -289,6 +387,73 @@
 
     const $ = (id) => document.getElementById(id);
 
+    // PWA Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    async function getAuthToken() {
+      if (!currentUser) return null;
+      try {
+        return await currentUser.getIdToken();
+      } catch {
+        return null;
+      }
+    }
+
+    // Auth State Handler
+    onAuthStateChanged(auth, async (user) => {
+      $('authLoading').classList.add('hidden');
+      if (user) {
+        if ((user.email || '').toLowerCase() !== ALLOWED_EMAIL) {
+          await signOut(auth);
+          $('authError').textContent = `Akses ditolak untuk ${user.email}. Gunakan akun resmi.`;
+          $('authError').classList.remove('hidden');
+          $('googleLoginBtn').classList.remove('hidden');
+          return;
+        }
+        currentUser = user;
+        $('authError').classList.add('hidden');
+        $('authScreen').classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => $('authScreen').classList.add('hidden'), 300);
+
+        $('userName').textContent = user.displayName || 'Owner';
+        $('userEmail').textContent = user.email;
+        if (user.photoURL) $('userAvatar').src = user.photoURL;
+
+        try {
+          const cached = localStorage.getItem('keepnext_cache');
+          if (cached) notes = JSON.parse(cached);
+        } catch (_) {}
+        renderApp();
+        fetchNotesFromFirebase();
+      } else {
+        currentUser = null;
+        $('authScreen').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        $('googleLoginBtn').classList.remove('hidden');
+      }
+      if (window.lucide) lucide.createIcons();
+    });
+
+    $('googleLoginBtn').onclick = async () => {
+      $('authError').classList.add('hidden');
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        $('authError').textContent = 'Login dibatalkan atau gagal: ' + (err.message || err.code);
+        $('authError').classList.remove('hidden');
+      }
+    };
+
+    $('logoutBtn').onclick = async () => {
+      if (!confirm('Keluar dari akun KeepNext?')) return;
+      toggleDrawer(false);
+      await signOut(auth);
+      showToast('Berhasil keluar');
+    };
+
     let toastTimer;
     function showToast(msg) {
       $('toastMsg').textContent = msg;
@@ -310,12 +475,10 @@
       return COLORS.find(c => c.id === colorId) || COLORS[0];
     }
 
-    // FIX 4: Safe localStorage cache (menghindari QuotaExceededError saat gambar banyak)
     function saveCacheSafe(data) {
       try {
         localStorage.setItem('keepnext_cache', JSON.stringify(data));
       } catch (e) {
-        // Jika penuh karena gambar base64, simpan versi tanpa gambar agar teks tetap ter-cache
         try {
           const lightData = data.map(n => ({ ...n, images: [] }));
           localStorage.setItem('keepnext_cache', JSON.stringify(lightData));
@@ -323,7 +486,6 @@
       }
     }
 
-    // FIX 3: Clipboard copy dengan fallback execCommand untuk protokol file://
     async function copyTextSafe(text) {
       try {
         if (navigator.clipboard && window.isSecureContext) {
@@ -388,8 +550,11 @@
     }
 
     async function fetchNotesFromFirebase() {
+      if (!currentUser) return;
       try {
-        const res = await fetch(NOTES_ENDPOINT);
+        const token = await getAuthToken();
+        const url = `${FIREBASE_DB_URL}/notes.json${token ? '?auth=' + encodeURIComponent(token) : ''}`;
+        const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         notes = data ? Object.entries(data).map(([id, val]) => ({ id, ...val })) : [];
@@ -401,9 +566,7 @@
         setSyncStatus('Offline/Local', true);
         try {
           const cached = localStorage.getItem('keepnext_cache');
-          if (cached && notes.length === 0) {
-            notes = JSON.parse(cached);
-          }
+          if (cached && notes.length === 0) notes = JSON.parse(cached);
         } catch (_) {}
         renderApp();
       }
@@ -422,7 +585,9 @@
       renderApp();
 
       try {
-        const res = await fetch(`${FIREBASE_DB_URL}/notes/${id}.json`, {
+        const token = await getAuthToken();
+        const url = `${FIREBASE_DB_URL}/notes/${id}.json${token ? '?auth=' + encodeURIComponent(token) : ''}`;
+        const res = await fetch(url, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -431,7 +596,7 @@
         setSyncStatus('Live Sync');
       } catch (e) {
         setSyncStatus('Tersimpan Lokal', true);
-        showToast('Tersimpan lokal (cek Rules Firebase)');
+        showToast('Tersimpan lokal (cek koneksi/Rules)');
       }
     }
 
@@ -440,16 +605,59 @@
       saveCacheSafe(notes);
       renderApp();
       try {
-        await fetch(`${FIREBASE_DB_URL}/notes/${id}.json`, { method: 'DELETE' });
+        const token = await getAuthToken();
+        const url = `${FIREBASE_DB_URL}/notes/${id}.json${token ? '?auth=' + encodeURIComponent(token) : ''}`;
+        await fetch(url, { method: 'DELETE' });
         showToast('Dihapus permanen');
       } catch {
         showToast('Dihapus lokal');
       }
     }
 
-    // Auto-sync tiap 10 detik dimatikan agar kuota download Firebase RTDB hemat.
-    // Sinkronisasi berjalan saat aplikasi pertama kali dibuka, setelah menyimpan/menghapus,
-    // atau manual lewat menu "Sinkronkan Sekarang".
+    // POPUP INSERT SMART VARIABLE (SAAT BUAT/EDIT)
+    function insertVariableIntoTextarea(varName) {
+      const clean = (varName || '').trim().replace(/[{}]/g, '');
+      if (!clean) return;
+      const snippet = `{{${clean}}}`;
+      const ta = $('noteContent');
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+      ta.selectionStart = ta.selectionEnd = start + snippet.length;
+      autoResizeTextarea();
+      $('insertVarModal').classList.add('hidden');
+      $('insertVarModal').classList.remove('flex');
+      $('customVarNameInput').value = '';
+      ta.focus();
+      showToast(`Disisipkan: ${snippet}`);
+    }
+
+    $('openInsertVarBtn').onclick = () => {
+      if (draftNote?.isLocked) return showToast('Catatan terkunci');
+      $('insertVarModal').classList.remove('hidden');
+      $('insertVarModal').classList.add('flex');
+      setTimeout(() => $('customVarNameInput').focus(), 50);
+    };
+    $('closeInsertVarModal').onclick = () => {
+      $('insertVarModal').classList.add('hidden');
+      $('insertVarModal').classList.remove('flex');
+    };
+    $('insertVarModal').onclick = (e) => {
+      if (e.target === $('insertVarModal')) {
+        $('insertVarModal').classList.add('hidden');
+        $('insertVarModal').classList.remove('flex');
+      }
+    };
+    document.querySelectorAll('.quick-var-chip').forEach(btn => {
+      btn.onclick = () => insertVariableIntoTextarea(btn.dataset.quickVar);
+    });
+    $('confirmInsertVarBtn').onclick = () => insertVariableIntoTextarea($('customVarNameInput').value);
+    $('customVarNameInput').onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        insertVariableIntoTextarea($('customVarNameInput').value);
+      }
+    };
 
     function handleSmartCopy(text) {
       if (!text) return showToast('Teks kosong');
@@ -477,7 +685,7 @@
       document.querySelectorAll('.var-input').forEach(inp => {
         const key = inp.dataset.var;
         const val = inp.value.trim() || `{{${key}}}`;
-        result = result.replaceAll(new RegExp(`\\{\\{\\s*${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\}\\}`, 'g'), val);
+        result = result.replaceAll(new RegExp(`\{\{\s*${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\s*\}\}`, 'g'), val);
       });
       copyTextSafe(result).then(ok => {
         showToast(ok ? 'Prompt final tersalin!' : 'Gagal menyalin');
@@ -499,7 +707,6 @@
       return 'text';
     }
 
-    // Checklist interaktif: bisa langsung dicentang dari luar kartu!
     function formatCardContent(note) {
       const content = note.content || '';
       if (!content) return '';
@@ -582,10 +789,7 @@
             </div>
           `).join('') +
         `</div>`;
-
       }
-
-      const tagsHtml = '';
 
       const actionButtons = currentNav === 'trash'
         ? `<button data-restore="${note.id}" class="p-1.5 rounded-full hover:bg-emerald-500/15 text-emerald-600" title="Pulihkan"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
@@ -602,14 +806,12 @@
         </div>
         ${imagesHtml}
         ${formatCardContent(note)}
-        ${tagsHtml}
         <div class="flex items-center justify-between pt-1 mt-auto border-t border-black/5 dark:border-white/5">
           <span class="text-[10px] opacity-50">${new Date(note.updatedAt || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
           <div class="flex items-center gap-1">${actionButtons}</div>
         </div>
       `;
 
-      // Toggle checklist langsung dari luar kartu
       el.querySelectorAll('[data-chk-note]').forEach(row => row.onclick = (e) => {
         e.stopPropagation();
         if (note.isLocked) return showToast('Catatan terkunci');
@@ -631,14 +833,6 @@
         e.stopPropagation();
         const img = note.images[Number(b.dataset.dlIdx)];
         if (img) downloadDataUrl(img.url, img.name);
-      });
-
-      // FIX 2: Jeda 450ms agar browser HP tidak memblokir multiple download
-      el.querySelectorAll('[data-dl-all]').forEach(b => b.onclick = (e) => {
-        e.stopPropagation();
-        const list = note.images || [];
-        showToast(`Mengunduh ${list.length} gambar bertahap...`);
-        list.forEach((img, idx) => setTimeout(() => downloadDataUrl(img.url, img.name || `img-${idx + 1}.jpg`), idx * 450));
       });
 
       el.querySelectorAll('[data-lightbox-note]').forEach(imgEl => imgEl.onclick = (e) => {
@@ -712,7 +906,7 @@
       $('othersLabel').classList.toggle('hidden', !(pinned.length > 0 && others.length > 0));
       $('emptyState').classList.toggle('hidden', filtered.length > 0);
 
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
     }
 
     function applyModalColor(colorId) {
@@ -733,7 +927,6 @@
       });
     }
 
-    // FIX 1: Ganti inline onclick menjadi addEventListener aman (anti error tanda kutip / base64 panjang)
     function renderModalImages() {
       const imgs = draftNote.images || [];
       $('modalImagesGrid').innerHTML = imgs.map((img, i) => `
@@ -753,7 +946,7 @@
       });
       document.querySelectorAll('[data-m-dl]').forEach(b => b.onclick = () => downloadDataUrl(imgs[Number(b.dataset.mDl)].url, imgs[Number(b.dataset.mDl)].name));
       document.querySelectorAll('[data-m-rm]').forEach(b => b.onclick = () => { draftNote.images.splice(Number(b.dataset.mRm), 1); renderModalImages(); });
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
     }
 
     function applyLockUI() {
@@ -761,11 +954,13 @@
       $('noteTitle').disabled = locked;
       $('noteContent').disabled = locked;
       $('imageUploadInput').disabled = locked;
+      $('openInsertVarBtn').disabled = locked;
+      $('openInsertVarBtn').classList.toggle('opacity-40', locked);
       $('modalDeleteBtn').classList.toggle('hidden', locked || !editingNoteId);
       $('lockNotice').classList.toggle('hidden', !locked);
       $('modalLockBtn').innerHTML = locked ? '<i data-lucide="lock" class="w-4 h-4 text-amber-600"></i>' : '<i data-lucide="unlock" class="w-4 h-4"></i>';
       $('modalPinBtn').innerHTML = draftNote.isPinned ? '<i data-lucide="pin" class="w-4 h-4 text-indigo-600 fill-indigo-600"></i>' : '<i data-lucide="pin" class="w-4 h-4"></i>';
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
     }
 
     function openNoteModal(note = null) {
@@ -806,12 +1001,7 @@
       applyLockUI();
       if (editingNoteId) {
         const _c = $('noteContent').value.trim();
-        saveNoteToFirebase({
-          ...draftNote,
-          title: $('noteTitle').value.trim(),
-          content: _c,
-          type: autoDetectType(_c)
-        });
+        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) });
       }
       showToast(draftNote.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
     };
@@ -820,12 +1010,7 @@
       applyLockUI();
       if (editingNoteId) {
         const _c = $('noteContent').value.trim();
-        saveNoteToFirebase({
-          ...draftNote,
-          title: $('noteTitle').value.trim(),
-          content: _c,
-          type: autoDetectType(_c)
-        });
+        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) });
       }
       showToast(draftNote.isLocked ? 'Catatan dikunci' : 'Kunci dibuka');
     };
@@ -946,8 +1131,10 @@
     function setDarkMode(isDark) {
       document.documentElement.classList.toggle('dark', isDark);
       localStorage.setItem('keepnext_dark', isDark ? '1' : '0');
+      const meta = $('themeColorMeta');
+      if (meta) meta.setAttribute('content', isDark ? '#0a0a0c' : '#f8fafc');
       $('themeToggleBtn').innerHTML = isDark ? '<i data-lucide="sun" class="w-5 h-5"></i>' : '<i data-lucide="moon" class="w-5 h-5"></i>';
-      lucide.createIcons();
+      if (window.lucide) lucide.createIcons();
     }
     setDarkMode(localStorage.getItem('keepnext_dark') === '1');
     $('themeToggleBtn').onclick = () => setDarkMode(!document.documentElement.classList.contains('dark'));
@@ -962,13 +1149,7 @@
       notes.filter(n => n.isTrashed).forEach(n => deleteNotePermanentFirebase(n.id));
     };
 
-    try {
-      const cached = localStorage.getItem('keepnext_cache');
-      if (cached) notes = JSON.parse(cached);
-    } catch (_) {}
-    renderApp();
-    fetchNotesFromFirebase();
-    // Pull-to-Refresh (tarik ke bawah di paling atas halaman seperti Google Keep)
+    // Pull-to-Refresh
     (function initPullToRefresh() {
       let startY = 0;
       let pulling = false;
