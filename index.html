@@ -59,7 +59,7 @@
 <body class="bg-slate-50 text-slate-800 dark:bg-oled dark:text-slate-100 min-h-screen pb-24 transition-colors duration-200">
 
   <!-- AUTH OVERLAY (GOOGLE LOGIN) -->
-  <div id="authScreen" class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-50 dark:bg-oled px-6 transition-opacity duration-300">
+  <div id="authScreen" class="hidden opacity-0 pointer-events-none fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-50 dark:bg-oled px-6 transition-opacity duration-300">
     <div class="w-full max-w-sm bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-2xl text-center">
       <img src="./icon.png" alt="KUS Logo" class="w-20 h-20 mx-auto rounded-2xl shadow-lg object-cover mb-5 border border-slate-200/60 dark:border-slate-700/60" />
       <h1 class="text-2xl font-bold tracking-tight mb-1">KeepNext</h1>
@@ -170,6 +170,12 @@
           <i data-lucide="braces" class="w-4 h-4"></i>
         </span>
       </button>
+      <button id="fabListBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
+        <span>List</span>
+        <span class="w-8 h-8 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-sm">
+          <i data-lucide="check-square" class="w-4 h-4"></i>
+        </span>
+      </button>
       <button id="fabTextBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
         <span>Teks</span>
         <span class="w-8 h-8 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-sm">
@@ -190,7 +196,7 @@
         <img src="./icon.png" alt="KUS" class="w-10 h-10 rounded-xl shadow object-cover border border-slate-200/60 dark:border-slate-700/60" />
         <div>
           <h1 class="font-bold text-lg leading-tight">KeepNext</h1>
-          <p class="text-[11px] text-slate-400">v12 • Private Cloud</p>
+          <p class="text-[11px] text-slate-400">v16 • Private Cloud</p>
         </div>
       </div>
       <button id="closeDrawerBtn" class="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -268,7 +274,7 @@
 
         <div id="modalImagesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 empty:hidden"></div>
 
-        <div id="smartVarDetectBar" class="hidden mb-2 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 flex items-center justify-between gap-2">
+        <div id="smartVarDetectBar" title="Ketuk untuk isi & salin variabel" class="hidden mb-2 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
             <span id="smartVarDetectText" class="text-xs font-medium text-indigo-700 dark:text-indigo-300 truncate">Tempel prompt dari AI — variabel otomatis terdeteksi</span>
@@ -285,7 +291,7 @@
             <i data-lucide="image-plus" class="w-4 h-4"></i>
             <input id="imageUploadInput" type="file" accept="image/*" multiple class="hidden" />
           </label>
-          <button id="openInsertVarBtn" type="button" class="px-2.5 py-1.5 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 transition flex items-center gap-1 text-xs font-mono font-semibold" title="Sisipkan Smart Variable">
+          <button id="openInsertVarBtn" type="button" class="hidden" title="Sisipkan Smart Variable">
             <span>{{}}</span>
           </button>
           <div id="colorPalette" class="flex items-center gap-1.5 ml-1"></div>
@@ -435,7 +441,16 @@
       }
     }
 
-    // Auth State Handler
+    // Render cached notes immediately on open (no blocking login overlay)
+    try {
+      const _cached = localStorage.getItem('keepnext_cache');
+      if (_cached) {
+        notes = JSON.parse(_cached);
+        renderApp();
+      }
+    } catch (_) {}
+
+    // Auth State Handler (runs silently in background)
     onAuthStateChanged(auth, async (user) => {
       $('authLoading').classList.add('hidden');
       if (user) {
@@ -740,6 +755,11 @@
         $('normalizeVarsBtn').classList.add('hidden');
       }
     }
+    $('smartVarDetectBar').onclick = (e) => {
+      if (e.target.closest('#normalizeVarsBtn')) return;
+      const text = $('noteContent').value || '';
+      if (extractSmartVars(text).length > 0) handleSmartCopy(text);
+    };
     $('normalizeVarsBtn').onclick = () => {
       $('noteContent').value = normalizeSmartVars($('noteContent').value || '');
       autoResizeTextarea();
@@ -906,6 +926,12 @@
         </div>
         ${imagesHtml}
         ${formatCardContent(note)}
+        ${(note.tags || []).length > 0 ? `
+          <div class="flex flex-wrap gap-1 pt-0.5">
+            ${(note.tags || []).slice(0, 3).map(t => `<span class="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[10px] font-medium leading-none opacity-75">#${escapeHtml(t)}</span>`).join('')}
+            ${(note.tags || []).length > 3 ? `<span class="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[10px] font-medium leading-none opacity-60">+${(note.tags || []).length - 3}</span>` : ''}
+          </div>
+        ` : ''}
         <div class="flex items-center justify-between pt-1 mt-auto border-t border-black/5 dark:border-white/5">
           <span class="text-[10px] opacity-50">${new Date(note.updatedAt || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
           <div class="flex items-center gap-1">${actionButtons}</div>
@@ -1104,6 +1130,20 @@
     $('fabAddBtn').onclick = () => toggleFabMenu();
     $('fabBackdrop').onclick = () => toggleFabMenu(false);
     $('fabTextBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); };
+    $('fabListBtn').onclick = () => {
+      toggleFabMenu(false);
+      window._smartVarEditorMode = false;
+      openNoteModal(null);
+      draftNote.type = 'checklist';
+      $('noteContent').value = '- [ ] ';
+      updateSmartVarDetectBar();
+      autoResizeTextarea();
+      setTimeout(() => {
+        const ta = $('noteContent');
+        ta.focus();
+        ta.selectionStart = ta.selectionEnd = ta.value.length;
+      }, 120);
+    };
     $('fabSmartVarBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = true; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('noteContent').focus(), 120); };
     $('fabImageBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('imageUploadInput').click(), 120); };
     $('closeModalBtn').onclick = closeNoteModal;
