@@ -1,0 +1,1388 @@
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { getStorage, ref as sRef, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCZ1Eixf69fg6BS4ZvwQ6RAYvEdEnSTtaQ",
+      authDomain: "keep-next-level.firebaseapp.com",
+      databaseURL: "https://keep-next-level-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "keep-next-level",
+      storageBucket: "keep-next-level.firebasestorage.app",
+      messagingSenderId: "54798761949",
+      appId: "1:54798761949:web:d4e0a27e8c475b9242c034"
+    };
+
+    const ALLOWED_EMAIL = "okuszulkaidi@gmail.com";
+    const FIREBASE_DB_URL = firebaseConfig.databaseURL;
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const storage = getStorage(app);
+    const provider = new GoogleAuthProvider();
+    let currentUser = null;
+
+    const COLORS = [
+      { id: 'default', label: 'Default', light: 'bg-white border-slate-200', dark: 'dark:bg-oledCard dark:border-slate-800', dot: 'bg-slate-200 dark:bg-slate-600' },
+      { id: 'peach',   label: 'Peach',   light: 'bg-orange-100/90 border-orange-200', dark: 'dark:bg-orange-950/40 dark:border-orange-900/60', dot: 'bg-orange-300' },
+      { id: 'mint',    label: 'Mint',    light: 'bg-emerald-100/80 border-emerald-200', dark: 'dark:bg-emerald-950/40 dark:border-emerald-900/60', dot: 'bg-emerald-300' },
+      { id: 'sky',     label: 'Biru',    light: 'bg-sky-100/80 border-sky-200', dark: 'dark:bg-sky-950/40 dark:border-sky-900/60', dot: 'bg-sky-300' },
+      { id: 'amber',   label: 'Kuning',  light: 'bg-amber-100/80 border-amber-200', dark: 'dark:bg-amber-950/40 dark:border-amber-900/60', dot: 'bg-amber-300' },
+      { id: 'purple',  label: 'Ungu',    light: 'bg-purple-100/80 border-purple-200', dark: 'dark:bg-purple-950/40 dark:border-purple-900/60', dot: 'bg-purple-300' },
+    ];
+
+    let notes = [];
+    let currentView = localStorage.getItem('keepnext_view') || 'grid';
+    let currentNav = 'notes';
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let editingNoteId = null;
+    let draftNote = null;
+    let pendingVarText = '';
+    let lightboxCurrent = { url: '', name: '' };
+
+    const $ = (id) => document.getElementById(id);
+
+    // PWA Service Worker + pemberitahuan versi baru
+    function showUpdateBanner() {
+      const b = $('updateBanner');
+      if (!b) return;
+      b.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    if ('serviceWorker' in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateBanner(); });
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.type === 'CONTENT_UPDATED') showUpdateBanner();
+      });
+      window.addEventListener('load', async () => {
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js');
+          setInterval(() => reg.update().catch(() => {}), 60 * 60 * 1000);
+        } catch (_) {}
+      });
+    }
+    $('updateReloadBtn').onclick = () => location.reload();
+    $('updateDismissBtn').onclick = () => $('updateBanner').classList.add('hidden');
+
+    async function getAuthToken() {
+      if (!currentUser) return null;
+      try {
+        return await currentUser.getIdToken();
+      } catch {
+        return null;
+      }
+    }
+
+    // Render cached notes immediately on open (no blocking login overlay)
+    try {
+      const _cached = localStorage.getItem('keepnext_cache');
+      if (_cached) {
+        notes = JSON.parse(_cached);
+        renderApp();
+      }
+    } catch (_) {}
+
+    // Auth State Handler (runs silently in background)
+    onAuthStateChanged(auth, async (user) => {
+      $('authLoading').classList.add('hidden');
+      if (user) {
+        if ((user.email || '').toLowerCase() !== ALLOWED_EMAIL || !user.emailVerified) {
+          await signOut(auth);
+          $('authError').textContent = `Akses ditolak untuk ${user.email}. Gunakan akun resmi.`;
+          $('authError').classList.remove('hidden');
+          $('googleLoginBtn').classList.remove('hidden');
+          return;
+        }
+        currentUser = user;
+        $('authError').classList.add('hidden');
+        $('authScreen').classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => $('authScreen').classList.add('hidden'), 300);
+
+        $('userName').textContent = user.displayName || 'Owner';
+        $('userEmail').textContent = user.email;
+        if (user.photoURL) $('userAvatar').src = user.photoURL;
+
+        try {
+          const cached = localStorage.getItem('keepnext_cache');
+          if (cached) notes = JSON.parse(cached);
+        } catch (_) {}
+        renderApp();
+        fetchNotesFromFirebase();
+      } else {
+        currentUser = null;
+        $('authScreen').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        $('googleLoginBtn').classList.remove('hidden');
+      }
+      if (window.lucide) lucide.createIcons();
+    });
+
+    $('googleLoginBtn').onclick = async () => {
+      $('authError').classList.add('hidden');
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        $('authError').textContent = 'Login dibatalkan atau gagal: ' + (err.message || err.code);
+        $('authError').classList.remove('hidden');
+      }
+    };
+
+    $('logoutBtn').onclick = async () => {
+      if (!confirm('Keluar dari akun KeepNext?')) return;
+      toggleDrawer(false);
+      await signOut(auth);
+      showToast('Berhasil keluar');
+    };
+
+    let toastTimer;
+    function showToast(msg) {
+      $('toastMsg').textContent = msg;
+      const t = $('toast');
+      t.classList.remove('opacity-0', 'translate-y-2');
+      t.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        t.classList.add('opacity-0', 'translate-y-2');
+        t.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function escapeHtml(str = '') {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function getColorClasses(colorId) {
+      return COLORS.find(c => c.id === colorId) || COLORS[0];
+    }
+
+    const TAG_COLOR_PALETTES = [
+      'bg-indigo-100 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/70 dark:text-indigo-300 dark:border-indigo-800/70',
+      'bg-emerald-100 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/70',
+      'bg-amber-100 text-amber-800 border-amber-200/80 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800/70',
+      'bg-rose-100 text-rose-700 border-rose-200/80 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800/70',
+      'bg-sky-100 text-sky-700 border-sky-200/80 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800/70',
+      'bg-purple-100 text-purple-700 border-purple-200/80 dark:bg-purple-950/70 dark:text-purple-300 dark:border-purple-800/70',
+      'bg-teal-100 text-teal-700 border-teal-200/80 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800/70',
+      'bg-orange-100 text-orange-700 border-orange-200/80 dark:bg-orange-950/70 dark:text-orange-300 dark:border-orange-800/70',
+    ];
+    function getTagColorClass(tag = '') {
+      let hash = 0;
+      const s = String(tag).toLowerCase();
+      for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash) + s.charCodeAt(i);
+      return TAG_COLOR_PALETTES[Math.abs(hash) % TAG_COLOR_PALETTES.length];
+    }
+
+    function saveCacheSafe(data) {
+      try {
+        localStorage.setItem('keepnext_cache', JSON.stringify(data));
+      } catch (e) {
+        try {
+          const lightData = data.map(n => ({ ...n, images: (n.images || []).filter(i => !/^data:/.test(i.url || '')) }));
+          localStorage.setItem('keepnext_cache', JSON.stringify(lightData));
+          warnCacheTrimmed();
+        } catch (_) {}
+      }
+    }
+
+    async function copyTextSafe(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      ta.remove();
+      return ok;
+    }
+
+    let cacheTrimWarned = false;
+    function warnCacheTrimmed() {
+      if (cacheTrimWarned) return;
+      cacheTrimWarned = true;
+      showToast('Cache lokal penuh: gambar lama (base64) tidak disimpan offline');
+    }
+
+    function loadImageFromFile(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Gambar tidak bisa dibaca')); };
+        img.src = url;
+      });
+    }
+
+    async function compressImageToBlob(file, maxWidth = 1280, quality = 0.8) {
+      const img = await loadImageFromFile(file);
+      const scale = Math.min(1, maxWidth / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; // PNG transparan -> latar putih, bukan hitam
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return new Promise((resolve, reject) =>
+        canvas.toBlob(b => b ? resolve(b) : reject(new Error('Kompresi gagal')), 'image/jpeg', quality));
+    }
+
+    function blobToDataURL(blob) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+        r.readAsDataURL(blob);
+      });
+    }
+
+    async function uploadImageBlob(blob) {
+      if (!currentUser) throw new Error('Belum login');
+      const path = `keepnext/${currentUser.uid}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const r = sRef(storage, path);
+      await uploadBytes(r, blob, { contentType: 'image/jpeg' });
+      return { url: await getDownloadURL(r), path };
+    }
+
+    let storageWarned = false;
+    // Unggah ke Firebase Storage; jika gagal, cadangkan sebagai base64 agar gambar tidak hilang
+    async function processImageFile(file) {
+      try {
+        const base = (file.name || '').replace(/\.[^.]+$/, '') || `gambar-${Date.now()}`;
+        const name = `${base}.jpg`;
+        const blob = await compressImageToBlob(file);
+        try {
+          const up = await uploadImageBlob(blob);
+          return { url: up.url, name, path: up.path };
+        } catch (e) {
+          console.warn('Upload Storage gagal, pakai base64:', e);
+          if (!storageWarned) {
+            storageWarned = true;
+            showToast('Storage belum aktif/bermasalah: gambar disimpan di dalam catatan');
+          }
+          return { url: await blobToDataURL(blob), name };
+        }
+      } catch (e) {
+        showToast('Gambar tidak bisa diproses');
+        return null;
+      }
+    }
+
+    function notePaths(note) {
+      return ((note && note.images) || []).map(i => i && i.path).filter(Boolean);
+    }
+
+    // Hapus file Storage hanya jika tidak dipakai catatan lain (mis. hasil duplikat)
+    function cleanupStoragePaths(paths) {
+      const inUse = new Set(notes.flatMap(notePaths));
+      [...new Set(paths)].filter(p => !inUse.has(p)).forEach(p => {
+        deleteObject(sRef(storage, p)).catch(() => {});
+      });
+    }
+
+    async function downloadDataUrl(url, filename = 'keepnext-image.jpg') {
+      let href = url;
+      let revoke = url.startsWith('blob:');
+      if (/^https?:/i.test(url)) {
+        try {
+          const r = await fetch(url);
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          href = URL.createObjectURL(await r.blob());
+          revoke = true;
+        } catch (_) {
+          window.open(url, '_blank', 'noopener');
+          return;
+        }
+      }
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (revoke) setTimeout(() => URL.revokeObjectURL(href), 15000);
+      showToast(`Mengunduh ${filename}`);
+    }
+
+    function setSyncStatus(status, isError = false) {
+      const badge = $('syncBadge');
+      const txt = $('syncText');
+      txt.textContent = status;
+      badge.classList.remove('hidden');
+      badge.className = isError
+        ? 'hidden sm:flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400'
+        : 'hidden sm:flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400';
+    }
+
+    // ---------- Sinkronisasi Firebase ----------
+    const PENDING_KEY = 'keepnext_pending';
+    const loadPending = () => { try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '{}') || {}; } catch { return {}; } };
+    const savePending = (p) => { try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)); } catch (_) {} };
+    function markPending(id, entry) {
+      const p = loadPending();
+      // pertahankan versi dasar paling awal supaya deteksi konflik tetap benar
+      if (entry.op === 'put' && p[id] && p[id].op === 'put') entry.base = p[id].base;
+      p[id] = entry;
+      savePending(p);
+    }
+    function clearPending(id) {
+      const p = loadPending();
+      if (id in p) { delete p[id]; savePending(p); }
+    }
+
+    const newNoteId = () => 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+    async function dbUrl(path) {
+      const token = await getAuthToken();
+      return `${FIREBASE_DB_URL}/${path}.json${token ? '?auth=' + encodeURIComponent(token) : ''}`;
+    }
+
+    function upsertLocal(note) {
+      const idx = notes.findIndex(n => n.id === note.id);
+      if (idx > -1) notes[idx] = note; else notes.unshift(note);
+    }
+
+    async function putNote(note) {
+      const res = await fetch(await dbUrl(`notes/${note.id}`), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(note)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+    }
+
+    // Kirim ke server. Jika perangkat lain sudah mengubah catatan yang sama,
+    // versi di perangkat ini disimpan sebagai salinan "(konflik)" - tidak ada data yang tertimpa.
+    async function pushNote(payload, baseUpdatedAt, force = false) {
+      try {
+        if (!force && baseUpdatedAt) {
+          const r = await fetch(await dbUrl(`notes/${payload.id}/updatedAt`));
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const remoteTs = await r.json();
+          if (typeof remoteTs === 'number' && remoteTs > baseUpdatedAt) {
+            const rr = await fetch(await dbUrl(`notes/${payload.id}`));
+            if (!rr.ok) throw new Error('HTTP ' + rr.status);
+            const remoteNote = await rr.json();
+            const copy = {
+              ...payload,
+              id: newNoteId(),
+              title: `${payload.title || 'Tanpa judul'} (konflik)`,
+              isPinned: false,
+              createdAt: Date.now(),
+              updatedAt: Date.now()
+            };
+            if (remoteNote) upsertLocal({ id: payload.id, ...remoteNote });
+            upsertLocal(copy);
+            saveCacheSafe(notes);
+            renderApp();
+            clearPending(payload.id);
+            try { await putNote(copy); } catch (_) { markPending(copy.id, { op: 'put', base: 0 }); }
+            setSyncStatus('Live Sync');
+            showToast('Catatan diubah di perangkat lain: versi ini disimpan sebagai salinan');
+            return false;
+          }
+        }
+        await putNote(payload);
+        clearPending(payload.id);
+        setSyncStatus('Live Sync');
+        return true;
+      } catch (e) {
+        markPending(payload.id, { op: 'put', base: baseUpdatedAt || 0 });
+        setSyncStatus('Tersimpan Lokal', true);
+        showToast('Tersimpan lokal, akan disinkronkan otomatis');
+        return false;
+      }
+    }
+
+    async function flushPending() {
+      const pending = loadPending();
+      for (const id of Object.keys(pending)) {
+        const item = pending[id];
+        try {
+          if (item.op === 'del') {
+            const res = await fetch(await dbUrl(`notes/${id}`), { method: 'DELETE' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            clearPending(id);
+            cleanupStoragePaths(item.paths || []);
+          } else {
+            const n = notes.find(x => x.id === id);
+            if (!n) { clearPending(id); continue; }
+            await pushNote(n, item.base || 0);
+          }
+        } catch (_) {}
+      }
+    }
+
+    let fetching = false;
+    let lastFetchAt = 0;
+    async function fetchNotesFromFirebase() {
+      if (!currentUser || fetching) return;
+      fetching = true;
+      try {
+        await flushPending();
+        const res = await fetch(await dbUrl('notes'));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const byId = new Map((data ? Object.entries(data) : []).map(([id, val]) => [id, { id, ...val }]));
+        // perubahan lokal yang belum terkirim tetap menang sampai berhasil disinkronkan
+        const pending = loadPending();
+        for (const id of Object.keys(pending)) {
+          if (pending[id].op === 'del') byId.delete(id);
+          else { const local = notes.find(n => n.id === id); if (local) byId.set(id, local); }
+        }
+        notes = [...byId.values()];
+        notes.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        saveCacheSafe(notes);
+        setSyncStatus(Object.keys(loadPending()).length ? 'Menunggu sinkron' : 'Live Sync', Object.keys(loadPending()).length > 0);
+        renderApp();
+      } catch (err) {
+        setSyncStatus('Offline/Local', true);
+        try {
+          const cached = localStorage.getItem('keepnext_cache');
+          if (cached && notes.length === 0) notes = JSON.parse(cached);
+        } catch (_) {}
+        renderApp();
+      } finally {
+        fetching = false;
+        lastFetchAt = Date.now();
+      }
+    }
+
+    // opts.force: timpa tanpa cek konflik (impor); opts.keepTime: jangan ubah updatedAt (migrasi)
+    async function saveNoteToFirebase(noteObj, opts = {}) {
+      setSyncStatus('Menyimpan...');
+      const isNew = !noteObj.id;
+      const id = noteObj.id || newNoteId();
+      const baseUpdatedAt = isNew ? 0 : (noteObj.updatedAt || 0);
+      const now = Date.now();
+      const payload = { ...noteObj, id, updatedAt: opts.keepTime && noteObj.updatedAt ? noteObj.updatedAt : now };
+      if (!payload.createdAt) payload.createdAt = now;
+
+      const old = notes.find(n => n.id === id);
+      upsertLocal(payload);
+      saveCacheSafe(notes);
+      renderApp();
+
+      const kept = new Set(notePaths(payload));
+      const removed = notePaths(old).filter(p => !kept.has(p));
+
+      const ok = await pushNote(payload, baseUpdatedAt, !!opts.force || !!opts.keepTime);
+      if (ok && removed.length) cleanupStoragePaths(removed);
+      return ok;
+    }
+
+    async function deleteNotePermanentFirebase(id) {
+      const old = notes.find(n => n.id === id);
+      const paths = notePaths(old);
+      notes = notes.filter(n => n.id !== id);
+      saveCacheSafe(notes);
+      renderApp();
+      try {
+        const res = await fetch(await dbUrl(`notes/${id}`), { method: 'DELETE' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        clearPending(id);
+        cleanupStoragePaths(paths);
+        showToast('Dihapus permanen');
+      } catch {
+        markPending(id, { op: 'del', paths });
+        showToast('Dihapus lokal, akan disinkronkan otomatis');
+      }
+    }
+
+    // Sinkron otomatis saat aplikasi dibuka kembali / koneksi pulih
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentUser && Date.now() - lastFetchAt > 15000
+          && $('noteModal').classList.contains('hidden')) fetchNotesFromFirebase();
+    });
+    window.addEventListener('online', () => { if (currentUser) fetchNotesFromFirebase(); });
+
+    // POPUP INSERT SMART VARIABLE (SAAT BUAT/EDIT)
+    function insertVariableIntoTextarea(varName) {
+      const clean = (varName || '').trim().replace(/[{}]/g, '');
+      if (!clean) return;
+      const snippet = `{{${clean}}}`;
+      const ta = $('noteContent');
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+      ta.selectionStart = ta.selectionEnd = start + snippet.length;
+      autoResizeTextarea();
+      $('insertVarModal').classList.add('hidden');
+      $('insertVarModal').classList.remove('flex');
+      $('customVarNameInput').value = '';
+      ta.focus();
+      showToast(`Disisipkan: ${snippet}`);
+    }
+
+    $('openInsertVarBtn').onclick = () => {
+      if (draftNote?.isLocked) return showToast('Catatan terkunci');
+      $('insertVarModal').classList.remove('hidden');
+      $('insertVarModal').classList.add('flex');
+      setTimeout(() => $('customVarNameInput').focus(), 50);
+    };
+    $('closeInsertVarModal').onclick = () => {
+      $('insertVarModal').classList.add('hidden');
+      $('insertVarModal').classList.remove('flex');
+    };
+    $('insertVarModal').onclick = (e) => {
+      if (e.target === $('insertVarModal')) {
+        $('insertVarModal').classList.add('hidden');
+        $('insertVarModal').classList.remove('flex');
+      }
+    };
+    document.querySelectorAll('.quick-var-chip').forEach(btn => {
+      btn.onclick = () => insertVariableIntoTextarea(btn.dataset.quickVar);
+    });
+    $('confirmInsertVarBtn').onclick = () => insertVariableIntoTextarea($('customVarNameInput').value);
+    $('customVarNameInput').onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        insertVariableIntoTextarea($('customVarNameInput').value);
+      }
+    };
+
+    const SMART_VAR_REGEX = /\{\{\s*([^{}\n]{1,60}?)\s*\}\}|\[\s*([^\[\]\n]{1,60}?)\s*\]|\{\s*([^{}\n]{1,40}?)\s*\}|<\s*([^<>\n]{1,40}?)\s*>/g;
+    function extractSmartVars(text = '') {
+      const seen = new Map();
+      const ignore = new Set(['x', ' ', 'script', '/script', 'br', 'b', '/b', 'i', '/i', 'div', '/div', 'span', '/span', 'p', '/p']);
+      for (const m of text.matchAll(SMART_VAR_REGEX)) {
+        const full = m[0];
+        const raw = (m[1] || m[2] || m[3] || m[4] || '').trim();
+        if (!raw || raw.length < 2) continue;
+        const norm = raw.toLowerCase();
+        if (ignore.has(norm)) continue;
+        if (full.startsWith('[') && /^(x| )$/i.test(raw)) continue;
+        if (!seen.has(norm)) seen.set(norm, { raw, norm, samples: [full] });
+        else if (!seen.get(norm).samples.includes(full)) seen.get(norm).samples.push(full);
+      }
+      return [...seen.values()];
+    }
+    function normalizeSmartVars(text = '') {
+      return text.replace(SMART_VAR_REGEX, (full, g1, g2, g3, g4) => {
+        const raw = (g1 || g2 || g3 || g4 || '').trim();
+        if (!raw || raw.length < 2) return full;
+        if (full.startsWith('[') && /^(x| )$/i.test(raw)) return full;
+        if (full.startsWith('<') && /^(script|\/?br|\/?b|\/?i|\/?div|\/?span|\/?p)$/i.test(raw)) return full;
+        return `{{${raw}}}`;
+      });
+    }
+    function getVarMemory() {
+      try { return JSON.parse(localStorage.getItem('keepnext_var_memory') || '{}'); } catch { return {}; }
+    }
+    function saveVarMemory(mem) {
+      try { localStorage.setItem('keepnext_var_memory', JSON.stringify(mem)); } catch {}
+    }
+    let pendingVarItems = [];
+    function updateSmartVarDetectBar() {
+      const bar = $('smartVarDetectBar');
+      if (!bar) return;
+      const text = $('noteContent').value || '';
+      const vars = extractSmartVars(text);
+      const isActive = window._smartVarEditorMode || vars.length > 0;
+      bar.classList.toggle('hidden', !isActive);
+      bar.classList.toggle('flex', isActive);
+      if (vars.length > 0) {
+        $('smartVarDetectText').textContent = `Terdeteksi ${vars.length} variabel: ${vars.slice(0, 4).map(v => v.raw).join(', ')}${vars.length > 4 ? '...' : ''}`;
+        const hasOtherFormat = vars.some(v => v.samples.some(s => !s.startsWith('{{')));
+        $('normalizeVarsBtn').classList.toggle('hidden', !hasOtherFormat);
+      } else {
+        $('smartVarDetectText').textContent = 'Tempel prompt dari AI — variabel [..], {..}, {{..}}, <..> otomatis terdeteksi';
+        $('normalizeVarsBtn').classList.add('hidden');
+      }
+    }
+    $('smartVarDetectBar').onclick = (e) => {
+      if (e.target.closest('#normalizeVarsBtn')) return;
+      const text = $('noteContent').value || '';
+      if (extractSmartVars(text).length > 0) handleSmartCopy(text);
+    };
+    $('normalizeVarsBtn').onclick = () => {
+      $('noteContent').value = normalizeSmartVars($('noteContent').value || '');
+      autoResizeTextarea();
+      updateSmartVarDetectBar();
+      showToast('Semua variabel dirapikan ke {{...}}');
+    };
+    $('noteContent').addEventListener('input', updateSmartVarDetectBar);
+
+    function handleSmartCopy(text) {
+      if (!text) return showToast('Teks kosong');
+      const vars = extractSmartVars(text);
+      if (vars.length === 0) {
+        copyTextSafe(text).then(ok => showToast(ok ? 'Tersalin ke clipboard!' : 'Gagal menyalin'));
+        return;
+      }
+      pendingVarText = text;
+      pendingVarItems = vars;
+      const mem = getVarMemory();
+      const container = $('varInputsContainer');
+      container.innerHTML = vars.map(v => {
+        const lastVal = mem[v.norm] || '';
+        return `
+        <div>
+          <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 block mb-1">${escapeHtml(v.raw)}</label>
+          <input data-var-norm="${escapeHtml(v.norm)}" type="text" value="${escapeHtml(lastVal)}" placeholder="Masukkan ${escapeHtml(v.raw)}..."
+            class="var-input w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>`;
+      }).join('');
+      $('varModal').classList.remove('hidden');
+      $('varModal').classList.add('flex');
+      container.querySelector('input')?.focus();
+    }
+
+    $('confirmVarCopyBtn').onclick = () => {
+      let result = pendingVarText;
+      const mem = getVarMemory();
+      document.querySelectorAll('.var-input').forEach(inp => {
+        const norm = inp.dataset.varNorm;
+        const val = inp.value.trim();
+        const item = pendingVarItems.find(x => x.norm === norm);
+        if (!item) return;
+        if (val) {
+          mem[norm] = val;
+          item.samples.forEach(s => { result = result.split(s).join(val); });
+        }
+      });
+      saveVarMemory(mem);
+      copyTextSafe(result).then(ok => {
+        showToast(ok ? 'Prompt final tersalin!' : 'Gagal menyalin');
+        $('varModal').classList.add('hidden');
+        $('varModal').classList.remove('flex');
+      });
+    };
+    $('closeVarModal').onclick = () => { $('varModal').classList.add('hidden'); $('varModal').classList.remove('flex'); };
+
+    function autoDetectType(content = '') {
+      const c = content.trim();
+      if (!c) return 'text';
+      const lines = c.split('\n').map(l => l.trim()).filter(Boolean);
+      const isChecklist = lines.length > 0 && lines.every(l => /^(-\s*)?\[[ xX]\]|^-\s+/.test(l));
+      if (isChecklist) return 'checklist';
+      if (/loadstring\(|<script|function\s*\(|const\s+\w+\s*=|let\s+\w+\s*=|var\s+\w+\s*=|import\s+.+from|^https?:\/\/\S+$/i.test(c)) {
+        return 'code';
+      }
+      return 'text';
+    }
+
+    function formatCardContent(note) {
+      const content = note.content || '';
+      if (!content) return '';
+
+      if (note.type === 'code' || content.includes('loadstring(') || content.startsWith('http')) {
+        return `<pre class="font-mono text-[11px] leading-relaxed p-2.5 rounded-xl bg-slate-900/90 text-emerald-300 overflow-x-auto max-h-40 whitespace-pre-wrap break-all">${escapeHtml(content)}</pre>`;
+      }
+
+      if (note.type === 'checklist') {
+        const lines = content.split('\n');
+        let rendered = 0;
+        let html = `<div class="space-y-1 text-xs sm:text-sm">`;
+        lines.forEach((l, lineIdx) => {
+          if (!l.trim() || rendered >= 8) return;
+          rendered++;
+          const checked = /^\[x\]|^-\s*\[x\]/i.test(l.trim());
+          const clean = l.replace(/^(-\s*)?\[[ x]\]\s*|^-\s*/i, '');
+          html += `<div class="flex items-start gap-2" data-chk-note="${note.id}" data-chk-line="${lineIdx}">
+            <button type="button" class="mt-0.5 w-3.5 h-3.5 rounded border flex-shrink-0 flex items-center justify-center transition ${checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-400 hover:border-indigo-500'}">${checked ? '✓' : ''}</button>
+            <span class="${checked ? 'line-through opacity-60' : ''}">${escapeHtml(clean)}</span>
+          </div>`;
+        });
+        const totalItems = lines.filter(l => l.trim()).length;
+        if (totalItems > 8) html += `<div class="text-[11px] opacity-60">+ ${totalItems - 8} lainnya...</div>`;
+        html += `</div>`;
+        return html;
+      }
+
+      let html = escapeHtml(content)
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/(https?:\/\/[^\s<]+)/g, '<span class="underline text-indigo-600 dark:text-indigo-400 break-all">$1</span>')
+        .replace(/\n/g, '<br/>');
+      return `<div class="text-xs sm:text-sm leading-relaxed opacity-90 line-clamp-8 break-words">${html}</div>`;
+    }
+
+    function renderFilterBar() {
+      const allTags = new Set();
+      notes.filter(n => !n.isTrashed && !n.isArchived).forEach(n => (n.tags || []).forEach(t => allTags.add(t)));
+      const filters = [
+        { id: 'all', label: 'Semua' },
+        { id: 'pinned', label: 'Dipasangi Pin' },
+        { id: 'images', label: 'Ada Gambar' },
+        { id: 'locked', label: 'Terkunci' },
+        ...[...allTags].map(t => ({ id: `tag:${t}`, label: t }))
+      ];
+
+      $('filterBar').innerHTML = filters.map(f => {
+        const active = activeFilter === f.id;
+        const isTag = f.id.startsWith('tag:');
+        const tagClass = isTag ? getTagColorClass(f.label) : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-oledCard dark:text-slate-300 dark:border-slate-800';
+        return `<button data-filter="${escapeHtml(f.id)}" class="flex-shrink-0 px-3 py-1 rounded-full text-xs font-semibold border transition ${
+          active
+            ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white shadow-sm'
+            : tagClass
+        }">${isTag ? '#' : ''}${escapeHtml(f.label)}</button>`;
+      }).join('');
+
+      document.querySelectorAll('#filterBar button').forEach(btn => {
+        btn.onclick = () => { activeFilter = btn.dataset.filter; renderApp(); };
+      });
+    }
+
+    function createNoteCardElement(note) {
+      const c = getColorClasses(note.color);
+      const el = document.createElement('div');
+      el.className = `masonry-item card-hover rounded-2xl border p-3.5 cursor-pointer relative group flex flex-col gap-2.5 ${c.light} ${c.dark}`;
+
+      let imagesHtml = '';
+      const imgs = note.images || [];
+      if (imgs.length > 0) {
+        const gridCols = imgs.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+        imagesHtml = `<div class="grid ${gridCols} gap-1.5 rounded-xl overflow-hidden">` +
+          imgs.slice(0, 6).map((img, i) => `
+            <div class="relative aspect-square bg-black/5 dark:bg-white/5 rounded-lg overflow-hidden group/img">
+              <img src="${escapeHtml(img.url)}" data-lightbox-note="${note.id}" data-lightbox-idx="${i}"
+                class="w-full h-full object-cover hover:scale-105 transition duration-200" />
+              <button data-dl-note="${note.id}" data-dl-idx="${i}" title="Download gambar ini"
+                class="absolute bottom-1.5 right-1.5 p-1.5 rounded-full bg-black/65 hover:bg-indigo-600 text-white backdrop-blur shadow transition">
+                <i data-lucide="download" class="w-3 h-3"></i>
+              </button>
+            </div>
+          `).join('') +
+        `</div>`;
+      }
+
+      const actionButtons = currentNav === 'trash'
+        ? `<button data-restore="${note.id}" class="p-1.5 rounded-full hover:bg-emerald-500/15 text-emerald-600" title="Pulihkan"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
+           <button data-delperm="${note.id}" class="p-1.5 rounded-full hover:bg-rose-500/15 text-rose-600" title="Hapus Permanen"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`
+        : `<button data-pin="${note.id}" class="p-1.5 rounded-full ${note.isPinned ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400' : 'bg-black/5 dark:bg-white/10 hover:bg-indigo-100 hover:text-indigo-600'} transition" title="${note.isPinned ? 'Lepas Pin' : 'Pasang Pin'}"><i data-lucide="pin" class="w-3.5 h-3.5 ${note.isPinned ? 'fill-current' : ''}"></i></button>
+           <button data-copy="${note.id}" class="p-1.5 rounded-full bg-black/5 hover:bg-indigo-600 hover:text-white dark:bg-white/10 transition" title="Salin teks"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>`;
+
+      el.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <h3 class="font-bold text-sm sm:text-[15px] leading-snug break-words flex-1">${escapeHtml(note.title || '')}</h3>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            ${note.isLocked ? '<i data-lucide="lock" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>' : ''}
+            ${note.isPinned ? '<i data-lucide="pin" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>' : ''}
+          </div>
+        </div>
+        ${imagesHtml}
+        ${formatCardContent(note)}
+        ${(note.tags || []).length > 0 ? `
+          <div class="flex flex-wrap gap-1 pt-0.5">
+            ${(note.tags || []).slice(0, 3).map(t => `<button type="button" data-tag-filter="${escapeHtml(t)}" class="px-2 py-0.5 rounded-full border text-[10px] font-semibold leading-none transition active:scale-95 ${getTagColorClass(t)}">#${escapeHtml(t)}</button>`).join('')}
+            ${(note.tags || []).length > 3 ? `<span class="px-1.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[10px] font-semibold leading-none opacity-70">+${(note.tags || []).length - 3}</span>` : ''}
+          </div>
+        ` : ''}
+        <div class="flex items-center justify-between pt-1 mt-auto border-t border-black/5 dark:border-white/5">
+          <span class="text-[10px] opacity-50">${new Date(note.updatedAt || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
+          <div class="flex items-center gap-1">${actionButtons}</div>
+        </div>
+      `;
+
+      el.querySelectorAll('[data-chk-note]').forEach(row => row.onclick = (e) => {
+        e.stopPropagation();
+        if (note.isLocked) return showToast('Catatan terkunci');
+        const lineIdx = Number(row.dataset.chkLine);
+        const lines = (note.content || '').split('\n');
+        const line = lines[lineIdx] || '';
+        const isChecked = /^\[x\]|^-\s*\[x\]/i.test(line.trim());
+        const clean = line.replace(/^(-\s*)?\[[ x]\]\s*|^-\s*/i, '');
+        lines[lineIdx] = isChecked ? `- [ ] ${clean}` : `- [x] ${clean}`;
+        saveNoteToFirebase({ ...note, content: lines.join('\n') });
+      });
+
+      el.querySelectorAll('[data-tag-filter]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        activeFilter = `tag:${b.dataset.tagFilter}`;
+        renderApp();
+      });
+
+      el.querySelectorAll('[data-pin]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        saveNoteToFirebase({ ...note, isPinned: !note.isPinned });
+        showToast(!note.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
+      });
+
+      el.querySelectorAll('[data-copy]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        handleSmartCopy(note.content || note.title);
+      });
+
+      el.querySelectorAll('[data-dl-note]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        const img = note.images[Number(b.dataset.dlIdx)];
+        if (img) downloadDataUrl(img.url, img.name);
+      });
+
+      el.querySelectorAll('[data-lightbox-note]').forEach(imgEl => imgEl.onclick = (e) => {
+        e.stopPropagation();
+        const img = note.images[Number(imgEl.dataset.lightboxIdx)];
+        if (img) openLightbox(img.url, img.name);
+      });
+
+      el.querySelectorAll('[data-restore]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        saveNoteToFirebase({ ...note, isTrashed: false });
+        showToast('Catatan dipulihkan');
+      });
+
+      el.querySelectorAll('[data-delperm]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        if (confirm('Hapus permanen catatan ini?')) deleteNotePermanentFirebase(note.id);
+      });
+
+      el.onclick = () => { if (currentNav !== 'trash') openNoteModal(note); };
+      return el;
+    }
+
+    function renderApp() {
+      renderFilterBar();
+      const layoutClass = currentView === 'grid' ? 'masonry-grid' : 'list-grid';
+      $('pinnedGrid').className = layoutClass;
+      $('notesGrid').className = layoutClass;
+
+      let filtered = notes.filter(n => {
+        if (currentNav === 'trash') return n.isTrashed;
+        if (currentNav === 'archive') return !n.isTrashed && n.isArchived;
+        return !n.isTrashed && !n.isArchived;
+      });
+
+      if (currentNav === 'notes') {
+        $('sectionHeader').classList.add('hidden');
+      } else {
+        $('sectionHeader').classList.remove('hidden');
+        $('sectionTitle').textContent = currentNav === 'archive' ? 'Arsip' : 'Sampah';
+        $('emptyTrashBtn').classList.toggle('hidden', currentNav !== 'trash' || filtered.length === 0);
+      }
+
+      if (activeFilter === 'pinned') filtered = filtered.filter(n => n.isPinned);
+      else if (activeFilter === 'images') filtered = filtered.filter(n => (n.images || []).length > 0);
+      else if (activeFilter === 'locked') filtered = filtered.filter(n => n.isLocked);
+      else if (activeFilter.startsWith('tag:')) {
+        const tag = activeFilter.slice(4);
+        filtered = filtered.filter(n => (n.tags || []).includes(tag));
+      }
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        filtered = filtered.filter(n =>
+          (n.title || '').toLowerCase().includes(q) ||
+          (n.content || '').toLowerCase().includes(q) ||
+          (n.tags || []).some(t => t.toLowerCase().includes(q))
+        );
+      }
+
+      const pinned = currentNav === 'notes' ? filtered.filter(n => n.isPinned) : [];
+      const others = currentNav === 'notes' ? filtered.filter(n => !n.isPinned) : filtered;
+
+      $('pinnedGrid').innerHTML = '';
+      $('notesGrid').innerHTML = '';
+
+      pinned.forEach(n => $('pinnedGrid').appendChild(createNoteCardElement(n)));
+      others.forEach(n => $('notesGrid').appendChild(createNoteCardElement(n)));
+
+      $('pinnedSection').classList.toggle('hidden', pinned.length === 0);
+      $('othersLabel').classList.toggle('hidden', !(pinned.length > 0 && others.length > 0));
+      $('emptyState').classList.toggle('hidden', filtered.length > 0);
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function applyModalColor(colorId) {
+      const card = $('noteModalCard');
+      COLORS.forEach(c => card.classList.remove(...c.light.split(' '), ...c.dark.split(' ')));
+      const selected = getColorClasses(colorId);
+      card.classList.add(...selected.light.split(' '), ...selected.dark.split(' '));
+      draftNote.color = colorId;
+      renderColorPalette();
+    }
+
+    function renderColorPalette() {
+      $('colorPalette').innerHTML = COLORS.map(c => `
+        <button type="button" data-color="${c.id}" class="w-5 h-5 rounded-full ${c.dot} border-2 ${draftNote?.color === c.id ? 'border-indigo-600 scale-110' : 'border-transparent'} transition"></button>
+      `).join('');
+      document.querySelectorAll('#colorPalette button').forEach(b => {
+        b.onclick = () => { if (!draftNote.isLocked) applyModalColor(b.dataset.color); };
+      });
+    }
+
+    function renderModalImages() {
+      const imgs = draftNote.images || [];
+      $('modalImagesGrid').innerHTML = imgs.map((img, i) => `
+        <div class="relative aspect-square rounded-xl overflow-hidden bg-black/5 group">
+          <img src="${escapeHtml(img.url)}" data-m-preview="${i}" class="w-full h-full object-cover cursor-pointer" />
+          <div class="absolute bottom-1.5 right-1.5 flex gap-1">
+            <button type="button" data-m-dl="${i}" class="p-1.5 rounded-full bg-black/65 hover:bg-indigo-600 text-white"><i data-lucide="download" class="w-3 h-3"></i></button>
+            ${!draftNote.isLocked ? `<button type="button" data-m-rm="${i}" class="p-1.5 rounded-full bg-black/65 hover:bg-rose-600 text-white"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
+          </div>
+        </div>
+      `).join('');
+      document.querySelectorAll('[data-m-preview]').forEach(imgEl => {
+        imgEl.onclick = () => {
+          const item = imgs[Number(imgEl.dataset.mPreview)];
+          if (item) openLightbox(item.url, item.name);
+        };
+      });
+      document.querySelectorAll('[data-m-dl]').forEach(b => b.onclick = () => downloadDataUrl(imgs[Number(b.dataset.mDl)].url, imgs[Number(b.dataset.mDl)].name));
+      document.querySelectorAll('[data-m-rm]').forEach(b => b.onclick = () => { draftNote.images.splice(Number(b.dataset.mRm), 1); renderModalImages(); });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function applyLockUI() {
+      const locked = !!draftNote.isLocked;
+      $('noteTitle').disabled = locked;
+      $('noteContent').disabled = locked;
+      $('imageUploadInput').disabled = locked;
+      $('openInsertVarBtn').disabled = locked;
+      $('openInsertVarBtn').classList.toggle('opacity-40', locked);
+      $('modalDeleteBtn').classList.toggle('hidden', locked || !editingNoteId);
+      $('lockNotice').classList.toggle('hidden', !locked);
+      $('modalLockBtn').innerHTML = locked ? '<i data-lucide="lock" class="w-4 h-4 text-amber-600"></i>' : '<i data-lucide="unlock" class="w-4 h-4"></i>';
+      $('modalPinBtn').innerHTML = draftNote.isPinned ? '<i data-lucide="pin" class="w-4 h-4 text-indigo-600 fill-indigo-600"></i>' : '<i data-lucide="pin" class="w-4 h-4"></i>';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openNoteModal(note = null) {
+      editingNoteId = note ? note.id : null;
+      draftNote = note ? JSON.parse(JSON.stringify(note)) : {
+        title: '', content: '', color: 'default', tags: [], images: [],
+        isPinned: false, isLocked: false, isArchived: false, isTrashed: false, type: 'text'
+      };
+      $('noteTitle').value = draftNote.title || '';
+      $('noteContent').value = draftNote.content || '';
+      applyModalColor(draftNote.color || 'default');
+      renderModalImages();
+      applyLockUI();
+      $('noteModal').classList.remove('hidden');
+      $('noteModal').classList.add('flex');
+      requestAnimationFrame(autoResizeTextarea);
+    }
+
+    function autoResizeTextarea() {
+      const ta = $('noteContent');
+      if (!ta) return;
+      ta.style.height = 'auto';
+      ta.style.height = Math.max(ta.scrollHeight, 260) + 'px';
+    }
+    $('noteContent').addEventListener('input', () => {
+      autoResizeTextarea();
+      if (!editingNoteId) {
+        try {
+          localStorage.setItem('keepnext_draft', JSON.stringify({
+            title: $('noteTitle').value,
+            content: $('noteContent').value
+          }));
+        } catch (_) {}
+      }
+    });
+    $('noteTitle').addEventListener('input', () => {
+      if (!editingNoteId) {
+        try {
+          localStorage.setItem('keepnext_draft', JSON.stringify({
+            title: $('noteTitle').value,
+            content: $('noteContent').value
+          }));
+        } catch (_) {}
+      }
+    });
+
+    // Smart Auto-Enter Checklist
+    $('noteContent').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const ta = $('noteContent');
+      const pos = ta.selectionStart;
+      const val = ta.value;
+      const lineStart = val.lastIndexOf('\n', pos - 1) + 1;
+      const currentLine = val.slice(lineStart, pos);
+      const match = currentLine.match(/^(\s*-\s*\[[ xX]\]\s*)(.*)$/);
+      if (!match) return;
+      e.preventDefault();
+      if (!match[2].trim()) {
+        // Empty checklist line -> exit checklist mode
+        ta.value = val.slice(0, lineStart) + val.slice(pos);
+        ta.selectionStart = ta.selectionEnd = lineStart;
+      } else {
+        const insert = '\n- [ ] ';
+        ta.value = val.slice(0, pos) + insert + val.slice(ta.selectionEnd);
+        ta.selectionStart = ta.selectionEnd = pos + insert.length;
+      }
+      autoResizeTextarea();
+    });
+
+    function closeNoteModal() {
+      $('noteModal').classList.add('hidden');
+      $('noteModal').classList.remove('flex');
+    }
+
+    let fabOpen = false;
+    function toggleFabMenu(force) {
+      fabOpen = typeof force === 'boolean' ? force : !fabOpen;
+      $('fabMenu').classList.toggle('hidden', !fabOpen);
+      $('fabMenu').classList.toggle('flex', fabOpen);
+      $('fabBackdrop').classList.toggle('hidden', !fabOpen);
+      requestAnimationFrame(() => $('fabBackdrop').classList.toggle('opacity-100', fabOpen));
+      $('fabIcon').style.transform = fabOpen ? 'rotate(45deg)' : 'rotate(0deg)';
+    }
+    $('fabAddBtn').onclick = () => toggleFabMenu();
+    $('fabBackdrop').onclick = () => toggleFabMenu(false);
+    $('fabTextBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); };
+    $('fabListBtn').onclick = () => {
+      toggleFabMenu(false);
+      window._smartVarEditorMode = false;
+      openNoteModal(null);
+      draftNote.type = 'checklist';
+      $('noteContent').value = '- [ ] ';
+      updateSmartVarDetectBar();
+      autoResizeTextarea();
+      setTimeout(() => {
+        const ta = $('noteContent');
+        ta.focus();
+        ta.selectionStart = ta.selectionEnd = ta.value.length;
+      }, 120);
+    };
+    $('fabSmartVarBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = true; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('noteContent').focus(), 120); };
+    $('fabImageBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('imageUploadInput').click(), 120); };
+    $('closeModalBtn').onclick = closeNoteModal;
+    $('noteModal').onclick = (e) => { if (e.target === $('noteModal')) closeNoteModal(); };
+
+    $('modalPinBtn').onclick = () => {
+      draftNote.isPinned = !draftNote.isPinned;
+      applyLockUI();
+      if (editingNoteId) {
+        const _c = $('noteContent').value.trim();
+        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) });
+      }
+      showToast(draftNote.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
+    };
+    $('modalLockBtn').onclick = () => {
+      draftNote.isLocked = !draftNote.isLocked;
+      applyLockUI();
+      if (editingNoteId) {
+        const _c = $('noteContent').value.trim();
+        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) });
+      }
+      showToast(draftNote.isLocked ? 'Catatan dikunci' : 'Kunci dibuka');
+    };
+    $('modalArchiveBtn').onclick = () => {
+      draftNote.isArchived = !draftNote.isArchived;
+      const _c = $('noteContent').value;
+      saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value, content: _c, type: autoDetectType(_c) });
+      closeNoteModal();
+      showToast(draftNote.isArchived ? 'Dipindah ke Arsip' : 'Dikembalikan ke Catatan');
+    };
+    $('modalDeleteBtn').onclick = () => {
+      if (!editingNoteId) return closeNoteModal();
+      saveNoteToFirebase({ ...draftNote, isTrashed: true, isPinned: false });
+      closeNoteModal();
+      showToast('Dipindah ke Sampah');
+    };
+    $('modalCopyBtn').onclick = () => handleSmartCopy($('noteContent').value || $('noteTitle').value);
+
+    let quickTagsDraft = [];
+    function suggestTagsForNote(title, content) {
+      const text = `${title} ${content}`.toLowerCase();
+      const sugg = new Set();
+      if (/\b(rpp|modul ajar|soal|kelas|siswa|kurikulum|ujian|matematika|guru)\b/.test(text)) sugg.add('Sekolah');
+      if (/\b(rpp|modul ajar|alokasi waktu|capaian pembelajaran)\b/.test(text)) sugg.add('RPP');
+      if (/\b(soal|pilihan ganda|essai|kunci jawaban)\b/.test(text)) sugg.add('Soal');
+      if (/\b(saham|trading|equity|emiten|investor|dividen|ihsg)\b/.test(text)) sugg.add('Saham');
+      if (/\b(prompt|bertindak sebagai|buatkan|ai|chatgpt|gemini)\b/.test(text)) sugg.add('Prompt');
+      if (extractSmartVars(content).length > 0) sugg.add('SmartVar');
+      if (/\b(function|const |let |var |<script|html|css)\b/.test(text)) sugg.add('Kode');
+      notes.forEach(n => (n.tags || []).forEach(t => { if (sugg.size < 8) sugg.add(t); }));
+      return [...sugg].slice(0, 8);
+    }
+    function renderQuickTagPopup(title, content) {
+      const selEl = $('quickTagSelected');
+      selEl.innerHTML = quickTagsDraft.map(t => `
+        <button type="button" data-rm="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1">#${escapeHtml(t)} <span>×</span></button>
+      `).join('');
+      selEl.querySelectorAll('button').forEach(b => b.onclick = () => {
+        quickTagsDraft = quickTagsDraft.filter(x => x !== b.dataset.rm);
+        renderQuickTagPopup(title, content);
+      });
+      const suggEl = $('quickTagSuggestions');
+      const suggs = suggestTagsForNote(title, content).filter(t => !quickTagsDraft.includes(t));
+      suggEl.innerHTML = suggs.map(t => `
+        <button type="button" data-add="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-slate-700 dark:text-slate-200 text-xs font-medium">+ #${escapeHtml(t)}</button>
+      `).join('') || '<span class="text-xs text-slate-400">Tidak ada saran lain</span>';
+      suggEl.querySelectorAll('button').forEach(b => b.onclick = () => {
+        const val = b.dataset.add;
+        if (!quickTagsDraft.includes(val)) quickTagsDraft.push(val);
+        renderQuickTagPopup(title, content);
+      });
+    }
+    function finalizeSaveNote(tagsToSave) {
+      const title = $('noteTitle').value.trim();
+      const content = $('noteContent').value.trim();
+      saveNoteToFirebase({ ...draftNote, title, content, tags: tagsToSave, type: autoDetectType(content) });
+      $('quickTagModal').classList.add('hidden');
+      $('quickTagModal').classList.remove('flex');
+      try { localStorage.removeItem('keepnext_draft'); } catch (_) {}
+      window._smartVarEditorMode = false;
+      closeNoteModal();
+      showToast('Catatan tersimpan & tersinkron!');
+    }
+    $('saveNoteBtn').onclick = () => {
+      const title = $('noteTitle').value.trim();
+      const content = $('noteContent').value.trim();
+      if (!title && !content && !(draftNote.images || []).length) { closeNoteModal(); return; }
+      quickTagsDraft = [...(draftNote.tags || [])];
+      $('quickTagInput').value = '';
+      renderQuickTagPopup(title, content);
+      $('quickTagModal').classList.remove('hidden');
+      $('quickTagModal').classList.add('flex');
+    };
+    $('quickTagAddBtn').onclick = () => {
+      const v = $('quickTagInput').value.trim().replace(/^#+/, '');
+      if (v && !quickTagsDraft.includes(v)) quickTagsDraft.push(v);
+      $('quickTagInput').value = '';
+      renderQuickTagPopup($('noteTitle').value, $('noteContent').value);
+    };
+    $('quickTagInput').onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); $('quickTagAddBtn').click(); }
+    };
+    $('quickTagConfirmBtn').onclick = () => finalizeSaveNote(quickTagsDraft);
+    $('quickTagSkipBtn').onclick = () => finalizeSaveNote(draftNote.tags || []);
+    $('closeQuickTagModal').onclick = () => {
+      $('quickTagModal').classList.add('hidden');
+      $('quickTagModal').classList.remove('flex');
+    };
+
+    $('imageUploadInput').onchange = async (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      showToast(`Memproses ${files.length} gambar...`);
+      for (const f of files) {
+        const compressed = await processImageFile(f);
+        if (!compressed) continue;
+        draftNote.images = draftNote.images || [];
+        draftNote.images.push(compressed);
+      }
+      renderModalImages();
+      e.target.value = '';
+    };
+
+    window.addEventListener('paste', async (e) => {
+      if ($('noteModal').classList.contains('hidden') || draftNote?.isLocked) return;
+      const items = [...(e.clipboardData?.items || [])];
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            const compressed = await processImageFile(file);
+            if (!compressed) continue;
+            draftNote.images = draftNote.images || [];
+            draftNote.images.push(compressed);
+            renderModalImages();
+            showToast('Gambar ditempel dari clipboard!');
+          }
+        }
+      }
+    });
+
+    $('modalExportImgBtn').onclick = async () => {
+      showToast('Membuat gambar PNG...');
+      try {
+        const canvas = await html2canvas($('noteModalCard'), { scale: 2, useCORS: true, backgroundColor: null });
+        downloadDataUrl(canvas.toDataURL('image/png'), `${($('noteTitle').value || 'keepnext-card').slice(0, 24)}.png`);
+      } catch {
+        showToast('Gagal export PNG');
+      }
+    };
+
+    window.openLightbox = (url, name = 'gambar.jpg') => {
+      lightboxCurrent = { url, name };
+      $('lightboxImg').src = url;
+      $('lightbox').classList.remove('hidden');
+      $('lightbox').classList.add('flex');
+    };
+    const closeLightbox = () => { $('lightbox').classList.add('hidden'); $('lightbox').classList.remove('flex'); };
+    $('closeLightboxBtn').onclick = closeLightbox;
+    $('lightbox').onclick = (e) => { if (e.target === $('lightbox')) closeLightbox(); };
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lightbox').classList.contains('hidden')) closeLightbox(); });
+    $('lightboxDownloadBtn').onclick = () => downloadDataUrl(lightboxCurrent.url, lightboxCurrent.name);
+    $('lightboxCopyBtn').onclick = async () => {
+      try {
+        const res = await fetch(lightboxCurrent.url);
+        const blob = await res.blob();
+        await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+        showToast('Gambar disalin! Siap Ctrl+V');
+      } catch {
+        showToast('Browser tidak mendukung copy gambar langsung');
+      }
+    };
+
+    const toggleDrawer = (open) => {
+      $('drawer').classList.toggle('-translate-x-full', !open);
+      $('drawerBackdrop').classList.toggle('hidden', !open);
+      setTimeout(() => $('drawerBackdrop').classList.toggle('opacity-0', !open), 10);
+    };
+    $('menuBtn').onclick = () => toggleDrawer(true);
+    $('closeDrawerBtn').onclick = () => toggleDrawer(false);
+    $('drawerBackdrop').onclick = () => toggleDrawer(false);
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.onclick = () => {
+        currentNav = btn.dataset.nav;
+        document.querySelectorAll('.nav-item').forEach(b => b.className = 'nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800');
+        btn.className = 'nav-item w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300';
+        toggleDrawer(false);
+        renderApp();
+      };
+    });
+
+    $('searchInput').oninput = (e) => { searchQuery = e.target.value; renderApp(); };
+
+    $('viewToggleBtn').onclick = () => {
+      currentView = currentView === 'grid' ? 'list' : 'grid';
+      localStorage.setItem('keepnext_view', currentView);
+      $('viewToggleBtn').innerHTML = currentView === 'grid' ? '<i data-lucide="layout-list" class="w-5 h-5"></i>' : '<i data-lucide="layout-grid" class="w-5 h-5"></i>';
+      renderApp();
+    };
+
+    function setDarkMode(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      localStorage.setItem('keepnext_dark', isDark ? '1' : '0');
+      const meta = $('themeColorMeta');
+      if (meta) meta.setAttribute('content', isDark ? '#0a0a0c' : '#f8fafc');
+      $('themeToggleBtn').innerHTML = isDark ? '<i data-lucide="sun" class="w-5 h-5"></i>' : '<i data-lucide="moon" class="w-5 h-5"></i>';
+      if (window.lucide) lucide.createIcons();
+    }
+    setDarkMode(localStorage.getItem('keepnext_dark') === '1');
+    $('themeToggleBtn').onclick = () => setDarkMode(!document.documentElement.classList.contains('dark'));
+
+    $('exportJsonBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(notes, null, 2)], { type: 'application/json' });
+      downloadDataUrl(URL.createObjectURL(blob), `keepnext-backup-${new Date().toISOString().slice(0,10)}.json`);
+    };
+    $('modalDuplicateBtn').onclick = () => {
+      const title = ($('noteTitle').value || '').trim();
+      const content = $('noteContent').value || '';
+      const copyNote = {
+        ...draftNote,
+        id: undefined,
+        title: title ? `${title} (Salinan)` : 'Salinan Catatan',
+        content,
+        isPinned: false,
+        isLocked: false,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      saveNoteToFirebase(copyNote);
+      closeNoteModal();
+      showToast('Catatan diduplikasi!');
+    };
+
+    $('importJsonInput').onchange = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!Array.isArray(data)) throw new Error('Format JSON tidak valid');
+        if (!confirm(`Import ${data.length} catatan dari file backup?`)) return;
+        for (const item of data) {
+          await saveNoteToFirebase(item, { force: true });
+        }
+        toggleDrawer(false);
+        showToast(`${data.length} catatan berhasil di-import!`);
+      } catch (err) {
+        showToast('Gagal import: file JSON tidak valid');
+      }
+      e.target.value = '';
+    };
+
+    $('migrateImagesBtn').onclick = async () => {
+      toggleDrawer(false);
+      if (!currentUser) { showToast('Login terlebih dahulu'); return; }
+      const targets = notes.filter(n => (n.images || []).some(i => /^data:/.test((i && i.url) || '')));
+      if (!targets.length) { showToast('Tidak ada gambar lama untuk dipindahkan'); return; }
+      if (!confirm(`Pindahkan gambar lama dari ${targets.length} catatan ke Firebase Storage?`)) return;
+      let done = 0, failed = 0;
+      showToast('Memindahkan gambar...');
+      for (const n of targets) {
+        const images = [...n.images];
+        let changed = false;
+        for (let i = 0; i < images.length; i++) {
+          const im = images[i];
+          if (!im || !/^data:/.test(im.url || '')) continue;
+          try {
+            const blob = await (await fetch(im.url)).blob();
+            const up = await uploadImageBlob(blob);
+            images[i] = { ...im, url: up.url, path: up.path };
+            changed = true;
+          } catch (_) { failed++; }
+        }
+        if (changed) { await saveNoteToFirebase({ ...n, images }, { keepTime: true }); done++; }
+      }
+      showToast(failed ? `Selesai: ${done} catatan, ${failed} gambar gagal` : `${done} catatan dipindahkan ke Storage`);
+    };
+
+    $('forceSyncBtn').onclick = () => { fetchNotesFromFirebase(); toggleDrawer(false); showToast('Sinkronisasi selesai'); };
+    $('emptyTrashBtn').onclick = () => {
+      if (!confirm('Kosongkan semua catatan di Sampah secara permanen?')) return;
+      notes.filter(n => n.isTrashed).forEach(n => deleteNotePermanentFirebase(n.id));
+    };
+
+    // Pull-to-Refresh
+    (function initPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      const threshold = 75;
+      const indicator = $('ptrIndicator');
+      const ptrText = $('ptrText');
+      const ptrIcon = $('ptrIcon');
+
+      window.addEventListener('touchstart', (e) => {
+        if (window.scrollY === 0 && $('noteModal').classList.contains('hidden') && $('drawer').classList.contains('-translate-x-full')) {
+          startY = e.touches[0].clientY;
+          pulling = true;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!pulling) return;
+        const dist = e.touches[0].clientY - startY;
+        if (dist > 15 && window.scrollY === 0) {
+          indicator.classList.remove('opacity-0', '-translate-y-4');
+          indicator.classList.add('opacity-100', 'translate-y-0');
+          if (dist >= threshold) {
+            ptrText.textContent = 'Lepaskan untuk sinkronkan';
+            ptrIcon.classList.add('rotate-180');
+          } else {
+            ptrText.textContent = 'Tarik untuk sinkronkan';
+            ptrIcon.classList.remove('rotate-180');
+          }
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', async (e) => {
+        if (!pulling) return;
+        pulling = false;
+        const endY = e.changedTouches[0]?.clientY || startY;
+        const dist = endY - startY;
+        if (dist >= threshold && window.scrollY === 0) {
+          ptrText.textContent = 'Menyinkronkan...';
+          ptrIcon.classList.add('animate-spin');
+          await fetchNotesFromFirebase();
+          showToast('Sinkronisasi selesai!');
+          setTimeout(() => {
+            ptrIcon.classList.remove('animate-spin', 'rotate-180');
+            indicator.classList.add('opacity-0', '-translate-y-4');
+            indicator.classList.remove('opacity-100', 'translate-y-0');
+          }, 400);
+        } else {
+          indicator.classList.add('opacity-0', '-translate-y-4');
+          indicator.classList.remove('opacity-100', 'translate-y-0');
+        }
+      });
+    })();
+
+    if (window.lucide) lucide.createIcons();
+  
