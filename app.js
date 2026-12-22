@@ -983,23 +983,12 @@ Total sisa: ${formatRupiah(remaining)}`;
 
     // ---------- Format Card Content (Checklist lebih rapi & enak dilihat) ----------
     function formatCardContent(note) {
-      const content = note.content || '';
-      if (!content) return '';
-
       if (note.type === 'debt') {
-        const { total, remaining, pct, isPaid, unpaidCount, paidCount, entries } = getDebtStats(note);
-        const unpaidEntries = entries.map(e => ({ e, st: getDebtEntryStats(e) })).filter(x => !x.st.isPaid && x.st.remaining > 0);
-        const previewItems = unpaidEntries.slice(0, 3);
-        const hiddenUnpaid = Math.max(0, unpaidEntries.length - previewItems.length);
+        const { total, remaining, pct, isPaid, unpaidCount } = getDebtStats(note);
         return `
-          <div class="space-y-2 text-xs sm:text-sm">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-extrabold text-sm sm:text-base ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
-                ${isPaid ? 'Lunas ' + formatRupiah(total) : 'Sisa ' + formatRupiah(remaining)}
-              </span>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${isPaid ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'}">
-                ${isPaid ? 'LUNAS ✓' : unpaidCount + ' Belum Lunas'}
-              </span>
+          <div class="space-y-1.5 text-xs">
+            <div class="font-extrabold text-sm ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+              ${isPaid ? 'Lunas ' + formatRupiah(total) : 'Sisa ' + formatRupiah(remaining)}
             </div>
             <div class="flex items-center gap-2">
               <div class="flex-1 h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
@@ -1007,24 +996,15 @@ Total sisa: ${formatRupiah(remaining)}`;
               </div>
               <span class="text-[10px] font-semibold opacity-60">${pct}%</span>
             </div>
-            ${entries.length > 0 ? `
-              <div class="space-y-0.5 pt-0.5 text-[11px] opacity-85">
-                ${previewItems.map(x => `
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="truncate">• ${escapeHtml(x.e.name || 'Tanpa nama')}</span>
-                    <span class="font-semibold flex-shrink-0">${formatRupiah(x.st.remaining)}</span>
-                  </div>
-                `).join('')}
-                ${hiddenUnpaid > 0 || paidCount > 0 ? `
-                  <div class="text-[10px] opacity-60 pt-0.5">
-                    ${hiddenUnpaid > 0 ? `+ ${hiddenUnpaid} belum lunas` : ''}${hiddenUnpaid > 0 && paidCount > 0 ? ' • ' : ''}${paidCount > 0 ? `${paidCount} lunas ✓` : ''}
-                  </div>
-                ` : ''}
-              </div>
-            ` : `<p class="text-[11px] opacity-55 italic">Belum ada daftar orang.</p>`}
+            <div class="text-[10px] font-semibold opacity-65">
+              ${isPaid ? 'Semua lunas ✓' : `${unpaidCount} belum lunas`}
+            </div>
           </div>
         `;
       }
+
+      const content = note.content || '';
+      if (!content) return '';
 
       if (note.type === 'code' || content.includes('loadstring(') || content.startsWith('http')) {
         return `<pre class="font-mono text-[11px] leading-relaxed p-2.5 rounded-xl bg-slate-900/90 text-emerald-300 overflow-x-auto max-h-40 whitespace-pre-wrap break-all">${escapeHtml(content)}</pre>`;
@@ -1430,14 +1410,24 @@ Total sisa: ${formatRupiah(remaining)}`;
     function updateDebtSummaryUI() {
       if (!draftNote || draftNote.type !== 'debt') return;
       const { total, paid, remaining, pct, isPaid, unpaidCount, paidCount } = getDebtStats(draftNote);
-      $('debtRemainingText').textContent = isPaid ? 'Rp 0' : formatRupiah(remaining);
-      $('debtRemainingText').className = `text-xl font-extrabold leading-tight ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
-      $('debtStatusBadge').textContent = isPaid ? 'SEMUA LUNAS ✓' : `${unpaidCount} BELUM LUNAS`;
-      $('debtStatusBadge').className = `text-[10px] font-bold px-2.5 py-1 rounded-full text-white flex-shrink-0 ${isPaid ? 'bg-emerald-600' : 'bg-rose-600'}`;
-      $('debtSummaryCard').className = `p-3.5 rounded-2xl border space-y-2 ${isPaid ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-rose-500/10 border-rose-500/20'}`;
-      $('debtProgressBar').style.width = `${pct}%`;
-      $('debtPaidSummary').textContent = `Terkumpul: ${formatRupiah(paid)} dari ${formatRupiah(total)}`;
-      $('debtCountSummary').textContent = `${unpaidCount} belum lunas • ${paidCount} lunas`;
+      const remEl = $('debtRemainingText');
+      if (remEl) {
+        remEl.textContent = isPaid ? 'Semua Lunas ✓' : `Sisa ${formatRupiah(remaining)}`;
+        remEl.className = `text-sm sm:text-base font-extrabold leading-none ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+      }
+      const badgeEl = $('debtStatusBadge');
+      if (badgeEl) {
+        badgeEl.textContent = isPaid ? `${paidCount} lunas` : `${unpaidCount} belum lunas`;
+        badgeEl.className = `text-[10px] font-bold px-2 py-0.5 rounded-full text-white flex-shrink-0 leading-none ${isPaid ? 'bg-emerald-600' : 'bg-rose-600'}`;
+      }
+      const cardEl = $('debtSummaryCard');
+      if (cardEl) {
+        cardEl.className = `px-3 py-2 rounded-xl border space-y-1.5 ${isPaid ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-rose-500/10 border-rose-500/20'}`;
+      }
+      const barEl = $('debtProgressBar');
+      if (barEl) barEl.style.width = `${pct}%`;
+      const paidEl = $('debtPaidSummary');
+      if (paidEl) paidEl.textContent = `${pct}% • ${formatRupiah(paid)} / ${formatRupiah(total)}`;
     }
 
     function renderDebtEditor() {
@@ -1447,7 +1437,6 @@ Total sisa: ${formatRupiah(remaining)}`;
       container.classList.toggle('hidden', !isDebt);
       if (!isDebt) return;
 
-      // Ensure debtEntries normalized
       if (!Array.isArray(draftNote.debtEntries)) {
         draftNote.debtEntries = normalizeDebtEntries(draftNote);
       }
@@ -1459,7 +1448,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('mdPreviewContainer').classList.add('hidden');
       $('smartVarDetectBar').classList.add('hidden');
       $('modalPreviewBtn').classList.add('hidden');
-      $('noteTitle').placeholder = 'Judul buku hutang (mis: Hutang Desember)...';
+      $('noteTitle').placeholder = 'Catatan Hutang';
 
       const locked = !!draftNote.isLocked;
       $('debtAddEntryBtn').classList.toggle('hidden', locked);
@@ -1470,8 +1459,8 @@ Total sisa: ${formatRupiah(remaining)}`;
       document.querySelectorAll('#debtFilterChips button').forEach(btn => {
         const active = btn.dataset.debtFilter === debtFilterState;
         btn.className = active
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold opacity-70 hover:opacity-100';
+          ? 'px-2 py-1 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400'
+          : 'px-2 py-1 rounded-md text-[10px] font-semibold opacity-70 hover:opacity-100';
       });
 
       const q = (debtSearchTerm || '').trim().toLowerCase();
@@ -1485,7 +1474,7 @@ Total sisa: ${formatRupiah(remaining)}`;
 
       const listEl = $('debtEntriesList');
       if (filtered.length === 0) {
-        listEl.innerHTML = `<p class="text-xs opacity-50 italic py-6 text-center">${draftNote.debtEntries.length === 0 ? 'Belum ada orang. Tekan "+ Tambah Orang Baru".' : 'Tidak ada nama yang cocok.'}</p>`;
+        listEl.innerHTML = `<p class="text-[11px] opacity-50 italic py-4 text-center">${draftNote.debtEntries.length === 0 ? 'Belum ada orang. Tekan "+ Tambah Orang".' : 'Tidak ada nama yang cocok.'}</p>`;
         if (window.lucide) lucide.createIcons();
         return;
       }
@@ -1494,98 +1483,80 @@ Total sisa: ${formatRupiah(remaining)}`;
         const st = getDebtEntryStats(entry);
         const isOpen = expandedDebtId === entry.id;
         const pendingVal = pendingDebtInputs[entry.id] || '';
-        const hasPending = Number(pendingVal) > 0;
 
         const rowHeader = `
           <button type="button" data-debt-toggle="${escapeHtml(entry.id)}"
-            class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <i data-lucide="${isOpen ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 opacity-50 flex-shrink-0"></i>
-              <div class="min-w-0 flex-1">
-                <span class="font-bold text-sm truncate block">${escapeHtml(entry.name || 'Nama baru')}</span>
-                ${!isOpen && entry.note ? `<span class="text-[11px] opacity-60 truncate block">${escapeHtml(entry.note)}</span>` : ''}
-              </div>
+            class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+              <i data-lucide="${isOpen ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 opacity-45 flex-shrink-0"></i>
+              <span class="font-semibold text-xs sm:text-sm truncate">${escapeHtml(entry.name || 'Nama baru')}</span>
+              ${!isOpen && entry.note ? `<span class="text-[10px] opacity-55 truncate">· ${escapeHtml(entry.note)}</span>` : ''}
             </div>
-            <div class="flex items-center gap-2 flex-shrink-0">
+            <div class="flex items-center flex-shrink-0">
               ${st.isPaid
-                ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">LUNAS ✓</span>`
-                : `<span class="text-xs sm:text-sm font-extrabold text-rose-600 dark:text-rose-400">${formatRupiah(st.remaining)}</span>`
+                ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 leading-none">LUNAS ✓</span>`
+                : `<span class="text-xs font-extrabold text-rose-600 dark:text-rose-400">${formatRupiah(st.remaining)}</span>`
               }
             </div>
           </button>`;
 
         if (!isOpen) {
-          return `<div class="rounded-xl border border-black/8 dark:border-white/8 bg-black/[0.02] dark:bg-white/[0.03] overflow-hidden">${rowHeader}</div>`;
+          return `<div class="rounded-lg border border-black/8 dark:border-white/8 bg-black/[0.015] dark:bg-white/[0.025] overflow-hidden">${rowHeader}</div>`;
         }
 
         const paymentsHtml = st.payments.length === 0
-          ? `<p class="text-[11px] opacity-45 italic py-1">Belum ada riwayat bayar.</p>`
+          ? `<p class="text-[10px] opacity-45 italic">Belum ada riwayat bayar.</p>`
           : st.payments.map((p, pi) => `
-              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] text-xs">
-                <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center justify-between gap-2 px-2 py-1 rounded bg-black/[0.03] dark:bg-white/[0.04] text-[11px]">
+                <div class="min-w-0 flex items-center gap-1.5">
                   <span class="font-bold text-emerald-600 dark:text-emerald-400">${formatRupiah(p.amount)}</span>
-                  <span class="opacity-50 text-[11px]">${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
-                  ${p.note ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">${escapeHtml(p.note)}</span>` : ''}
+                  <span class="opacity-50 text-[10px]">· ${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
                 </div>
-                ${!locked ? `<button type="button" data-debt-rm-pay="${escapeHtml(entry.id)}" data-pay-idx="${pi}" class="p-0.5 rounded text-slate-400 hover:text-rose-500" title="Hapus pembayaran"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>` : ''}
+                ${!locked ? `<button type="button" data-debt-rm-pay="${escapeHtml(entry.id)}" data-pay-idx="${pi}" class="p-0.5 rounded text-slate-400 hover:text-rose-500" title="Hapus pembayaran"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
               </div>
             `).join('');
 
         return `
-          <div class="rounded-2xl border border-indigo-400/50 bg-indigo-500/[0.03] dark:bg-indigo-400/[0.04] overflow-hidden shadow-sm">
+          <div class="rounded-xl border border-indigo-400/50 bg-indigo-500/[0.03] dark:bg-indigo-400/[0.04] overflow-hidden">
             ${rowHeader}
-            <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-black/5 dark:border-white/5">
-              <!-- Nama, Total & Keterangan -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[10px] font-semibold opacity-60 mb-0.5">Nama</label>
-                  <input type="text" data-debt-name="${escapeHtml(entry.id)}" value="${escapeHtml(entry.name || '')}" ${locked ? 'disabled' : ''} placeholder="Nama orang..."
-                    class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white/70 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-semibold opacity-60 mb-0.5">Total Hutang (Rp)</label>
-                  <input type="number" inputmode="numeric" min="0" data-debt-amount="${escapeHtml(entry.id)}" value="${entry.amount || ''}" ${locked ? 'disabled' : ''} placeholder="0"
-                    class="w-full px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white/70 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
-                </div>
+            <div class="px-2.5 pb-2.5 pt-1.5 space-y-1.5 border-t border-black/5 dark:border-white/5">
+              <!-- Nama & Total sejajar 1 baris -->
+              <div class="grid grid-cols-2 gap-1.5">
+                <input type="text" data-debt-name="${escapeHtml(entry.id)}" value="${escapeHtml(entry.name || '')}" ${locked ? 'disabled' : ''} placeholder="Nama..."
+                  class="w-full px-2 py-1 text-xs font-semibold rounded-lg bg-white/80 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input type="number" inputmode="numeric" min="0" data-debt-amount="${escapeHtml(entry.id)}" value="${entry.amount || ''}" ${locked ? 'disabled' : ''} placeholder="Total (Rp)"
+                  class="w-full px-2 py-1 text-xs font-bold rounded-lg bg-white/80 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
               </div>
-              <div>
-                <input type="text" data-debt-note="${escapeHtml(entry.id)}" value="${escapeHtml(entry.note || '')}" ${locked ? 'disabled' : ''} placeholder="Keterangan singkat (mis: Cicilan hp)..."
-                  class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white/70 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
-              </div>
+              <input type="text" data-debt-note="${escapeHtml(entry.id)}" value="${escapeHtml(entry.note || '')}" ${locked ? 'disabled' : ''} placeholder="Keterangan (opsional)..."
+                class="w-full px-2 py-1 text-[11px] rounded-lg bg-white/80 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
 
-              <!-- Riwayat Bayar -->
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[10px] font-semibold opacity-65">
+              <!-- Riwayat Bayar (compact) -->
+              <div class="space-y-1 pt-0.5">
+                <div class="flex items-center justify-between text-[10px] font-semibold opacity-60">
                   <span>Riwayat Bayar</span>
-                  <span>Total: ${formatRupiah(st.paid)}</span>
+                  <span>${formatRupiah(st.paid)}</span>
                 </div>
-                <div class="space-y-1 max-h-36 overflow-y-auto">${paymentsHtml}</div>
+                <div class="space-y-0.5 max-h-28 overflow-y-auto">${paymentsHtml}</div>
               </div>
 
-              <!-- Input Bayar 1 Baris Sejajar dengan Tag Inline Cash / TF -->
+              <!-- Input Bayar Tanpa Tag Cash/TF (disimpan lewat tombol Simpan utama) -->
               ${!locked ? `
-                <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-black/35 border border-black/10 dark:border-white/10 focus-within:ring-2 focus-within:ring-emerald-500 transition">
-                  <span class="text-xs font-semibold opacity-50 flex-shrink-0">Rp</span>
-                  <input type="number" inputmode="numeric" min="1" data-debt-pay-inp="${escapeHtml(entry.id)}" value="${escapeHtml(pendingVal)}" placeholder="Nominal bayar..."
+                <div class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/85 dark:bg-black/35 border border-black/10 dark:border-white/10 focus-within:ring-2 focus-within:ring-emerald-500 transition">
+                  <span class="text-[11px] font-semibold opacity-50 flex-shrink-0">Rp</span>
+                  <input type="number" inputmode="numeric" min="1" data-debt-pay-inp="${escapeHtml(entry.id)}" value="${escapeHtml(pendingVal)}" placeholder="Nominal bayar baru..."
                     class="flex-1 min-w-0 bg-transparent text-xs font-bold outline-none" />
-                  <div data-debt-tag-group="${escapeHtml(entry.id)}" class="${hasPending ? 'flex' : 'hidden'} items-center gap-1 flex-shrink-0">
-                    <button type="button" data-debt-quick-pay="${escapeHtml(entry.id)}" data-method="Cash"
-                      class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-sm transition active:scale-95">Cash</button>
-                    <button type="button" data-debt-quick-pay="${escapeHtml(entry.id)}" data-method="TF"
-                      class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold shadow-sm transition active:scale-95">TF</button>
-                  </div>
                 </div>
               ` : ''}
 
-              <!-- Aksi Baris: Copy WA & Hapus Orang -->
-              <div class="flex items-center justify-between pt-1">
+              <!-- Aksi Baris: Copy WA & Hapus -->
+              <div class="flex items-center justify-between pt-0.5">
                 <button type="button" data-debt-wa="${escapeHtml(entry.id)}"
-                  class="px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-[11px] font-semibold flex items-center gap-1 transition">
-                  <i data-lucide="copy" class="w-3 h-3"></i> Copy Pesan WA
+                  class="px-2 py-0.5 rounded-md bg-black/5 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-[10px] font-semibold flex items-center gap-1 transition">
+                  <i data-lucide="copy" class="w-3 h-3"></i> Copy WA
                 </button>
                 ${!locked ? `
                   <button type="button" data-debt-del="${escapeHtml(entry.id)}"
-                    class="px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-500/10 text-[11px] font-semibold flex items-center gap-1 transition">
+                    class="px-2 py-0.5 rounded-md text-rose-600 hover:bg-rose-500/10 text-[10px] font-semibold flex items-center gap-1 transition">
                     <i data-lucide="trash-2" class="w-3 h-3"></i> Hapus
                   </button>
                 ` : ''}
@@ -1608,7 +1579,7 @@ Total sisa: ${formatRupiah(remaining)}`;
           const entry = draftNote.debtEntries.find(e => e.id === inp.dataset.debtName);
           if (entry) {
             entry.name = inp.value;
-            const titleEl = listEl.querySelector(`[data-debt-toggle="${entry.id}"] .font-bold`);
+            const titleEl = listEl.querySelector(`[data-debt-toggle="${entry.id}"] .font-semibold`);
             if (titleEl) titleEl.textContent = inp.value || 'Nama baru';
           }
         };
@@ -1631,33 +1602,9 @@ Total sisa: ${formatRupiah(remaining)}`;
         };
       });
 
-      // Inline payment input: show/hide [Cash] [TF] chips immediately
       listEl.querySelectorAll('[data-debt-pay-inp]').forEach(inp => {
         inp.oninput = () => {
-          const id = inp.dataset.debtPayInp;
-          pendingDebtInputs[id] = inp.value;
-          const group = listEl.querySelector(`[data-debt-tag-group="${id}"]`);
-          if (group) {
-            const show = (Number(inp.value) || 0) > 0;
-            group.classList.toggle('hidden', !show);
-            group.classList.toggle('flex', show);
-          }
-        };
-      });
-
-      // Quick tap Cash / TF -> immediately add payment with tag, clear input, re-render
-      listEl.querySelectorAll('[data-debt-quick-pay]').forEach(btn => {
-        btn.onclick = () => {
-          const id = btn.dataset.debtQuickPay;
-          const method = btn.dataset.method;
-          const entry = draftNote.debtEntries.find(e => e.id === id);
-          const amt = Number(pendingDebtInputs[id]) || 0;
-          if (!entry || amt <= 0) return;
-          entry.payments = Array.isArray(entry.payments) ? entry.payments : [];
-          entry.payments.push({ amount: amt, note: method, ts: Date.now() });
-          delete pendingDebtInputs[id];
-          renderDebtEditor();
-          showToast(`${formatRupiah(amt)} (${method}) dicatat!`);
+          pendingDebtInputs[inp.dataset.debtPayInp] = inp.value;
         };
       });
 
@@ -1828,7 +1775,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       window._smartVarEditorMode = false;
       const firstId = 'd_' + Date.now();
       openNoteModal({
-        title: '', content: '', color: 'default', tags: ['Hutang'], images: [],
+        title: 'Catatan Hutang', content: '', color: 'default', tags: ['Hutang'], images: [],
         isPinned: false, isLocked: false, isArchived: false, isTrashed: false,
         type: 'debt', debtEntries: [{ id: firstId, name: '', amount: 0, note: '', payments: [] }], history: []
       });

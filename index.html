@@ -397,46 +397,42 @@
 
         <div id="modalImagesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 empty:hidden"></div>
 
-        <!-- Interactive Debt (Buku Hutang Multi-Orang) Editor Container -->
-        <div id="debtEditorContainer" class="hidden space-y-3">
-          <!-- Ringkasan Total -->
-          <div id="debtSummaryCard" class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 space-y-2">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <span class="block text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Total Sisa</span>
-                <span id="debtRemainingText" class="text-xl font-extrabold text-slate-900 dark:text-white leading-tight">Rp 0</span>
+        <!-- Interactive Debt (Buku Hutang Multi-Orang - Minimalis) -->
+        <div id="debtEditorContainer" class="hidden space-y-2">
+          <!-- Kop Hutang Minimalis (2 baris tipis) -->
+          <div id="debtSummaryCard" class="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span id="debtRemainingText" class="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 leading-none">Sisa Rp 0</span>
+              <span id="debtStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white flex-shrink-0 leading-none">0 belum lunas</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="flex-1 h-1 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                <div id="debtProgressBar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
               </div>
-              <span id="debtStatusBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-rose-600 text-white flex-shrink-0">0 BELUM LUNAS</span>
-            </div>
-            <div class="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-              <div id="debtProgressBar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
-            </div>
-            <div class="flex items-center justify-between text-[11px] font-medium opacity-75">
-              <span id="debtPaidSummary">Terkumpul: Rp 0 dari Rp 0</span>
-              <span id="debtCountSummary">0 belum lunas • 0 lunas</span>
+              <span id="debtPaidSummary" class="text-[10px] font-medium opacity-70 flex-shrink-0 leading-none">0% • Rp 0 / Rp 0</span>
             </div>
           </div>
 
-          <!-- Search & Filter Nama -->
-          <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-            <div class="relative flex-1 min-w-[140px]">
-              <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-40 pointer-events-none"></i>
-              <input id="debtSearchInput" type="text" placeholder="Cari nama..."
-                class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-black/[0.04] dark:bg-white/[0.06] border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
+          <!-- Search & Filter Nama (1 baris ramping) -->
+          <div class="flex items-center gap-1.5">
+            <div class="relative flex-1 min-w-0">
+              <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 opacity-40 pointer-events-none"></i>
+              <input id="debtSearchInput" type="text" placeholder="Cari..."
+                class="w-full pl-7 pr-2.5 py-1 text-xs rounded-lg bg-black/[0.04] dark:bg-white/[0.06] border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
-            <div id="debtFilterChips" class="flex items-center gap-1 bg-black/[0.04] dark:bg-white/[0.06] p-1 rounded-xl">
-              <button type="button" data-debt-filter="all" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400">Semua</button>
-              <button type="button" data-debt-filter="unpaid" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold opacity-70 hover:opacity-100">Belum</button>
-              <button type="button" data-debt-filter="paid" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold opacity-70 hover:opacity-100">Lunas</button>
+            <div id="debtFilterChips" class="flex items-center gap-0.5 bg-black/[0.04] dark:bg-white/[0.06] p-0.5 rounded-lg flex-shrink-0">
+              <button type="button" data-debt-filter="all" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400">Semua</button>
+              <button type="button" data-debt-filter="unpaid" class="px-2 py-1 rounded-md text-[10px] font-semibold opacity-70 hover:opacity-100">Belum</button>
+              <button type="button" data-debt-filter="paid" class="px-2 py-1 rounded-md text-[10px] font-semibold opacity-70 hover:opacity-100">Lunas</button>
             </div>
           </div>
 
-          <!-- Daftar Orang (Accordion) -->
-          <div id="debtEntriesList" class="space-y-1.5"></div>
+          <!-- Daftar Orang (Compact Accordion, unlimited scroll) -->
+          <div id="debtEntriesList" class="space-y-1"></div>
 
           <!-- Tambah Orang Baru -->
-          <button id="debtAddEntryBtn" type="button" class="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 hover:text-indigo-600 hover:border-indigo-400 transition">
-            <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Orang Baru
+          <button id="debtAddEntryBtn" type="button" class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-[11px] font-semibold text-slate-500 hover:text-indigo-600 hover:border-indigo-400 transition">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Tambah Orang
           </button>
         </div>
 
