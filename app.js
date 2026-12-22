@@ -1180,7 +1180,29 @@ Total sisa: ${formatRupiah(remaining)}`;
         if (confirm('Hapus permanen catatan ini?')) deleteNotePermanentFirebase(note.id);
       });
 
-      el.onclick = () => { if (currentNav !== 'trash') openNoteModal(note); };
+      let lpTimer = null;
+      let lpTriggered = false;
+      el.addEventListener('touchstart', () => {
+        if (currentNav === 'trash') return;
+        lpTriggered = false;
+        lpTimer = setTimeout(() => {
+          lpTriggered = true;
+          if (navigator.vibrate) navigator.vibrate(25);
+          openCardActionSheet(note);
+        }, 500);
+      }, { passive: true });
+      el.addEventListener('touchmove', () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
+      el.addEventListener('touchend', () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
+      el.addEventListener('contextmenu', (e) => {
+        if (currentNav === 'trash') return;
+        e.preventDefault();
+        openCardActionSheet(note);
+      });
+
+      el.onclick = () => {
+        if (lpTriggered) { lpTriggered = false; return; }
+        if (currentNav !== 'trash') openNoteModal(note);
+      };
       return el;
     }
 
@@ -2231,3 +2253,155 @@ Total sisa: ${formatRupiah(remaining)}`;
       input.addEventListener('input', updateBrandState);
       updateBrandState();
     })();
+
+
+    // ---------- Action Sheet Tahan Catatan (Ala Google Keep) ----------
+    let actionSheetNote = null;
+    function openCardActionSheet(note) {
+      actionSheetNote = note;
+      const sheet = $('cardActionSheet');
+      if (!sheet) return;
+      $('cardActionTitle').textContent = note.title || (note.type === 'debt' ? 'Catatan Hutang' : 'Catatan');
+      $('sheetPinLabel').textContent = note.isPinned ? 'Lepas Pin' : 'Pasang Pin';
+      sheet.classList.remove('hidden');
+      sheet.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+    function closeCardActionSheet() {
+      const sheet = $('cardActionSheet');
+      if (!sheet) return;
+      sheet.classList.add('hidden');
+      sheet.classList.remove('flex');
+      actionSheetNote = null;
+    }
+    if ($('closeCardActionSheet')) $('closeCardActionSheet').onclick = closeCardActionSheet;
+    if ($('cardActionSheet')) {
+      $('cardActionSheet').onclick = (e) => { if (e.target === $('cardActionSheet')) closeCardActionSheet(); };
+    }
+    if ($('sheetPinBtn')) {
+      $('sheetPinBtn').onclick = () => {
+        if (!actionSheetNote) return;
+        const n = actionSheetNote;
+        closeCardActionSheet();
+        saveNoteToFirebase({ ...n, isPinned: !n.isPinned }, { skipHistory: true });
+        showToast(!n.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
+      };
+    }
+    if ($('sheetCopyBtn')) {
+      $('sheetCopyBtn').onclick = () => {
+        if (!actionSheetNote) return;
+        const n = actionSheetNote;
+        closeCardActionSheet();
+        if (n.type === 'debt') {
+          copyTextSafe(buildDebtWaMessage(n)).then(ok => showToast(ok ? 'Rekap WA tersalin!' : 'Gagal menyalin'));
+        } else {
+          handleSmartCopy(n.content || n.title || '');
+        }
+      };
+    }
+    if ($('sheetDeleteBtn')) {
+      $('sheetDeleteBtn').onclick = () => {
+        if (!actionSheetNote) return;
+        const n = actionSheetNote;
+        closeCardActionSheet();
+        saveNoteToFirebase({ ...n, isTrashed: true, isPinned: false }, { skipHistory: true });
+        showToast('Dipindah ke Sampah');
+      };
+    }
+
+    // ---------- Undo / Redo Stack untuk Editor ----------
+    let undoStack = [];
+    let redoStack = [];
+    let lastSnapshot = '';
+    function updateUndoRedoUI() {
+      const u = $('modalUndoBtn');
+      const r = $('modalRedoBtn');
+      if (u) u.disabled = undoStack.length <= 1;
+      if (r) r.disabled = redoStack.length === 0;
+    }
+    function recordUndoSnapshot() {
+      const cur = ($('noteContent').value || '');
+      if (cur === lastSnapshot) return;
+      undoStack.push(cur);
+      if (undoStack.length > 50) undoStack.shift();
+      lastSnapshot = cur;
+      redoStack = [];
+      updateUndoRedoUI();
+    }
+    if ($('modalUndoBtn')) {
+      $('modalUndoBtn').onclick = () => {
+        if (undoStack.length <= 1) return;
+        const current = undoStack.pop();
+        redoStack.push(current);
+        const prev = undoStack[undoStack.length - 1];
+        lastSnapshot = prev;
+        $('noteContent').value = prev;
+        autoResizeTextarea();
+        if (isChecklistVisualMode) renderChecklistEditor();
+        updateUndoRedoUI();
+      };
+    }
+    if ($('modalRedoBtn')) {
+      $('modalRedoBtn').onclick = () => {
+        if (redoStack.length === 0) return;
+        const next = redoStack.pop();
+        undoStack.push(next);
+        lastSnapshot = next;
+        $('noteContent').value = next;
+        autoResizeTextarea();
+        if (isChecklistVisualMode) renderChecklistEditor();
+        updateUndoRedoUI();
+      };
+    }
+    $('noteContent').addEventListener('input', () => recordUndoSnapshot());
+
+    // Reset stack setiap kali modal dibuka
+    const _origOpenNoteModal = openNoteModal;
+    openNoteModal = function(note = null) {
+      _origOpenNoteModal(note);
+      const initVal = $('noteContent').value || '';
+      undoStack = [initVal];
+      redoStack = [];
+      lastSnapshot = initVal;
+      updateUndoRedoUI();
+      if ($('colorPopover')) $('colorPopover').classList.add('hidden');
+      if ($('moreMenuPopover')) $('moreMenuPopover').classList.add('hidden');
+    };
+
+    // ---------- Toggle Palet Warna & Menu Titik Tiga ----------
+    if ($('modalColorToggleBtn')) {
+      $('modalColorToggleBtn').onclick = () => {
+        $('colorPopover').classList.toggle('hidden');
+        if ($('moreMenuPopover')) $('moreMenuPopover').classList.add('hidden');
+      };
+    }
+    if ($('modalMoreBtn')) {
+      $('modalMoreBtn').onclick = (e) => {
+        e.stopPropagation();
+        $('moreMenuPopover').classList.toggle('hidden');
+        if ($('colorPopover')) $('colorPopover').classList.add('hidden');
+      };
+    }
+    document.addEventListener('click', (e) => {
+      const pop = $('moreMenuPopover');
+      const btn = $('modalMoreBtn');
+      if (pop && !pop.classList.contains('hidden') && !pop.contains(e.target) && (!btn || !btn.contains(e.target))) {
+        pop.classList.add('hidden');
+      }
+    });
+
+    // ---------- Naikkan Footer di Atas Keyboard (visualViewport) ----------
+    if (window.visualViewport) {
+      const adjustModalForKeyboard = () => {
+        const modal = $('noteModal');
+        const card = $('noteModalCard');
+        if (!modal || !card || modal.classList.contains('hidden')) return;
+        if (window.innerWidth < 640) {
+          card.style.height = `${window.visualViewport.height}px`;
+        } else {
+          card.style.height = '';
+        }
+      };
+      window.visualViewport.addEventListener('resize', adjustModalForKeyboard);
+      window.visualViewport.addEventListener('scroll', adjustModalForKeyboard);
+    }
