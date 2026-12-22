@@ -183,6 +183,31 @@
       return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
+    // ---------- Helper Catat Hutang ----------
+    function formatRupiah(num = 0) {
+      const n = Math.max(0, Math.round(Number(num) || 0));
+      return 'Rp ' + n.toLocaleString('id-ID');
+    }
+
+    function getDebtStats(note) {
+      const total = Math.max(0, Number(note?.debtAmount) || 0);
+      const payments = Array.isArray(note?.debtPayments) ? note.debtPayments : [];
+      const paid = payments.reduce((sum, p) => sum + (Number(p?.amount) || 0), 0);
+      const remaining = Math.max(0, total - paid);
+      const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+      const isPaid = total > 0 && remaining === 0;
+      return { total, paid, remaining, pct, isPaid, payments };
+    }
+
+    function buildDebtWaMessage(note) {
+      const name = (note?.title || 'Kakak/Abang').trim();
+      const { total, remaining, isPaid } = getDebtStats(note);
+      if (isPaid) {
+        return `Izin info Kakak/Abang ${name}, pembayaran sebesar ${formatRupiah(total)} sudah lunas ya. Makasih banyak!`;
+      }
+      return `Izin info Kakak/Abang ${name}, untuk sisa kemarin tinggal ${formatRupiah(remaining)} (dari total ${formatRupiah(total)}). Kabari ya kalau sudah transfer, makasih banyak sebelumnya!`;
+    }
+
     function getColorClasses(colorId) {
       return COLORS.find(c => c.id === colorId) || COLORS[0];
     }
@@ -907,6 +932,32 @@
       const content = note.content || '';
       if (!content) return '';
 
+      if (note.type === 'debt') {
+        const { total, paid, remaining, pct, isPaid } = getDebtStats(note);
+        return `
+          <div class="space-y-2 text-xs sm:text-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold text-sm sm:text-base ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+                ${isPaid ? formatRupiah(total) : 'Sisa ' + formatRupiah(remaining)}
+              </span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${isPaid ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'}">
+                ${isPaid ? 'LUNAS ✓' : 'BELUM LUNAS'}
+              </span>
+            </div>
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <div class="flex-1 h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                  <div class="h-full rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-indigo-500'} transition-all" style="width:${pct}%"></div>
+                </div>
+                <span class="text-[10px] font-semibold opacity-60">${pct}%</span>
+              </div>
+              <p class="text-[11px] opacity-65">Total ${formatRupiah(total)}${paid > 0 ? ' • Dibayar ' + formatRupiah(paid) : ''}</p>
+            </div>
+            ${content ? `<p class="text-xs opacity-80 line-clamp-2 break-words">${escapeHtml(content)}</p>` : ''}
+          </div>
+        `;
+      }
+
       if (note.type === 'code' || content.includes('loadstring(') || content.startsWith('http')) {
         return `<pre class="font-mono text-[11px] leading-relaxed p-2.5 rounded-xl bg-slate-900/90 text-emerald-300 overflow-x-auto max-h-40 whitespace-pre-wrap break-all">${escapeHtml(content)}</pre>`;
       }
@@ -958,6 +1009,7 @@
         { id: 'pinned', label: 'Dipasangi Pin' },
         { id: 'images', label: 'Ada Gambar' },
         { id: 'locked', label: 'Terkunci' },
+        { id: 'debt', label: 'Hutang' },
         ...[...allTags].map(t => ({ id: `tag:${t}`, label: t }))
       ];
 
@@ -1107,6 +1159,7 @@
       if (activeFilter === 'pinned') filtered = filtered.filter(n => n.isPinned);
       else if (activeFilter === 'images') filtered = filtered.filter(n => (n.images || []).length > 0);
       else if (activeFilter === 'locked') filtered = filtered.filter(n => n.isLocked);
+      else if (activeFilter === 'debt') filtered = filtered.filter(n => n.type === 'debt');
       else if (activeFilter.startsWith('tag:')) {
         const tag = activeFilter.slice(4);
         filtered = filtered.filter(n => (n.tags || []).includes(tag));
@@ -1132,6 +1185,19 @@
 
       $('pinnedSection').classList.toggle('hidden', pinned.length === 0);
       $('othersLabel').classList.toggle('hidden', !(pinned.length > 0 && others.length > 0));
+      const debtBanner = $('debtSummaryBanner');
+      if (debtBanner) {
+        if (activeFilter === 'debt') {
+          const unpaidDebts = filtered.filter(n => !getDebtStats(n).isPaid);
+          const totalRemaining = unpaidDebts.reduce((sum, n) => sum + getDebtStats(n).remaining, 0);
+          $('debtSummaryTotal').textContent = formatRupiah(totalRemaining);
+          $('debtSummaryCount').textContent = `${unpaidDebts.length} belum lunas`;
+          debtBanner.classList.remove('hidden');
+        } else {
+          debtBanner.classList.add('hidden');
+        }
+      }
+
       $('emptyState').classList.toggle('hidden', filtered.length > 0);
 
       if (window.lucide) lucide.createIcons();
@@ -1269,6 +1335,83 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function renderDebtEditor() {
+      const container = $('debtEditorContainer');
+      if (!container) return;
+      const isDebt = draftNote?.type === 'debt';
+      container.classList.toggle('hidden', !isDebt);
+      if (!isDebt) return;
+
+      // Hide non-debt editor areas
+      $('checklistToolbar').classList.add('hidden');
+      $('checklistEditorContainer').classList.add('hidden');
+      $('noteContent').classList.add('hidden');
+      $('mdPreviewContainer').classList.add('hidden');
+      $('smartVarDetectBar').classList.add('hidden');
+      $('modalPreviewBtn').classList.add('hidden');
+      $('noteTitle').placeholder = 'Nama orang / tempat...';
+
+      const locked = !!draftNote.isLocked;
+      $('debtAmountInput').disabled = locked;
+      $('debtNoteTextarea').disabled = locked;
+      $('debtAddPaymentRow').classList.toggle('hidden', locked);
+
+      const { total, paid, remaining, pct, isPaid, payments } = getDebtStats({
+        debtAmount: Number($('debtAmountInput').value) || 0,
+        debtPayments: draftNote.debtPayments || []
+      });
+
+      $('debtRemainingText').textContent = isPaid ? 'Rp 0' : formatRupiah(remaining);
+      $('debtRemainingText').className = `text-base font-extrabold ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+      $('debtStatusBadge').textContent = isPaid ? 'LUNAS ✓' : 'BELUM LUNAS';
+      $('debtStatusBadge').className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${isPaid ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`;
+      $('debtStatusBox').className = `px-3.5 py-2 rounded-xl border flex items-center justify-between ${isPaid ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-rose-500/10 border-rose-500/20'}`;
+      $('debtProgressBar').style.width = `${pct}%`;
+      $('debtPaidSummary').textContent = `Dibayar: ${formatRupiah(paid)}`;
+
+      const listEl = $('debtPaymentsList');
+      if (payments.length === 0) {
+        listEl.innerHTML = '<p class="text-[11px] opacity-50 italic py-2 text-center">Belum ada riwayat pembayaran.</p>';
+      } else {
+        listEl.innerHTML = payments.map((p, i) => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 text-xs">
+            <div class="min-w-0">
+              <span class="font-bold text-emerald-600 dark:text-emerald-400">${formatRupiah(p.amount)}</span>
+              <span class="opacity-60 ml-1.5">${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
+              ${p.note ? `<span class="opacity-75 block sm:inline sm:ml-1.5 truncate">• ${escapeHtml(p.note)}</span>` : ''}
+            </div>
+            ${!locked ? `<button type="button" data-rm-pay="${i}" class="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10" title="Hapus pembayaran"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>` : ''}
+          </div>
+        `).join('');
+        listEl.querySelectorAll('[data-rm-pay]').forEach(btn => {
+          btn.onclick = () => {
+            draftNote.debtPayments.splice(Number(btn.dataset.rmPay), 1);
+            renderDebtEditor();
+          };
+        });
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    $('debtAmountInput').oninput = () => {
+      draftNote.debtAmount = Number($('debtAmountInput').value) || 0;
+      renderDebtEditor();
+    };
+    $('debtAddPayBtn').onclick = () => {
+      const amt = Number($('debtPayAmountInput').value) || 0;
+      if (amt <= 0) return showToast('Masukkan nominal pembayaran');
+      const note = $('debtPayNoteInput').value.trim();
+      draftNote.debtPayments = Array.isArray(draftNote.debtPayments) ? draftNote.debtPayments : [];
+      draftNote.debtPayments.push({ amount: amt, note, ts: Date.now() });
+      $('debtPayAmountInput').value = '';
+      $('debtPayNoteInput').value = '';
+      renderDebtEditor();
+      showToast('Pembayaran dicatat!');
+    };
+    $('debtPayAmountInput').onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); $('debtAddPayBtn').click(); }
+    };
+
     function openNoteModal(note = null) {
       editingNoteId = note && note.id ? note.id : null;
       draftNote = note ? JSON.parse(JSON.stringify(note)) : {
@@ -1279,13 +1422,26 @@
       isChecklistVisualMode = (draftNote.type === 'checklist' || autoDetectType(draftNote.content || '') === 'checklist');
 
       $('noteTitle').value = draftNote.title || '';
+      $('noteTitle').placeholder = draftNote.type === 'debt' ? 'Nama orang / tempat...' : 'Judul catatan...';
       $('noteContent').value = draftNote.content || '';
+      $('modalPreviewBtn').classList.toggle('hidden', draftNote.type === 'debt');
+      if (draftNote.type === 'debt') {
+        $('debtAmountInput').value = draftNote.debtAmount || '';
+        $('debtNoteTextarea').value = draftNote.content || '';
+        $('debtPayAmountInput').value = '';
+        $('debtPayNoteInput').value = '';
+      }
       applyModalColor(draftNote.color || 'default');
       renderModalImages();
       applyLockUI();
-      updatePreviewUI();
-      renderChecklistEditor();
-      updateSmartVarDetectBar();
+      if (draftNote.type === 'debt') {
+        renderDebtEditor();
+      } else {
+        $('debtEditorContainer').classList.add('hidden');
+        updatePreviewUI();
+        renderChecklistEditor();
+        updateSmartVarDetectBar();
+      }
       $('noteModal').classList.remove('hidden');
       $('noteModal').classList.add('flex');
       requestAnimationFrame(autoResizeTextarea);
@@ -1358,6 +1514,16 @@
     $('fabAddBtn').onclick = () => toggleFabMenu();
     $('fabBackdrop').onclick = () => toggleFabMenu(false);
     $('fabTextBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); };
+    $('fabDebtBtn').onclick = () => {
+      toggleFabMenu(false);
+      window._smartVarEditorMode = false;
+      openNoteModal({
+        title: '', content: '', color: 'default', tags: ['Hutang'], images: [],
+        isPinned: false, isLocked: false, isArchived: false, isTrashed: false,
+        type: 'debt', debtAmount: 0, debtPayments: [], history: []
+      });
+      setTimeout(() => $('noteTitle').focus(), 120);
+    };
     $('fabListBtn').onclick = () => {
       toggleFabMenu(false);
       window._smartVarEditorMode = false;
@@ -1407,7 +1573,19 @@
       closeNoteModal();
       showToast('Dipindah ke Sampah');
     };
-    $('modalCopyBtn').onclick = () => handleSmartCopy($('noteContent').value || $('noteTitle').value);
+    $('modalCopyBtn').onclick = () => {
+      if (draftNote?.type === 'debt') {
+        const tempNote = {
+          ...draftNote,
+          title: $('noteTitle').value.trim(),
+          debtAmount: Number($('debtAmountInput').value) || 0,
+          debtPayments: draftNote.debtPayments || []
+        };
+        copyTextSafe(buildDebtWaMessage(tempNote)).then(ok => showToast(ok ? 'Pesan pengingat WA tersalin!' : 'Gagal menyalin'));
+      } else {
+        handleSmartCopy($('noteContent').value || $('noteTitle').value);
+      }
+    };
 
     let quickTagsDraft = [];
     function suggestTagsForNote(title, content) {
@@ -1456,8 +1634,9 @@
     }
     $('saveNoteBtn').onclick = () => {
       const title = $('noteTitle').value.trim();
-      const content = $('noteContent').value.trim();
-      if (!title && !content && !(draftNote.images || []).length) { closeNoteModal(); return; }
+      const content = draftNote?.type === 'debt' ? $('debtNoteTextarea').value.trim() : $('noteContent').value.trim();
+      const hasDebt = draftNote?.type === 'debt' && (Number($('debtAmountInput').value) || 0) > 0;
+      if (!title && !content && !hasDebt && !(draftNote.images || []).length) { closeNoteModal(); return; }
       quickTagsDraft = [...(draftNote.tags || [])];
       $('quickTagInput').value = '';
       renderQuickTagPopup(title, content);
