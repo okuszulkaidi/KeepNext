@@ -1588,6 +1588,33 @@
     };
 
     let quickTagsDraft = [];
+    const HIDDEN_TAG_SUGGS_KEY = 'keepnext_hidden_tag_suggs';
+    function getHiddenTagSuggs() {
+      try { return JSON.parse(localStorage.getItem(HIDDEN_TAG_SUGGS_KEY) || '[]') || []; } catch { return []; }
+    }
+    function addHiddenTagSugg(tag) {
+      const list = getHiddenTagSuggs();
+      const norm = String(tag || '').trim().toLowerCase();
+      if (norm && !list.includes(norm)) {
+        list.push(norm);
+        try { localStorage.setItem(HIDDEN_TAG_SUGGS_KEY, JSON.stringify(list)); } catch (_) {}
+      }
+    }
+    function parseTypedTags(raw) {
+      return String(raw || '')
+        .split(',')
+        .map(s => s.trim().replace(/^#+/, ''))
+        .filter(Boolean);
+    }
+    function absorbTypedTags() {
+      const inp = $('quickTagInput');
+      if (!inp) return;
+      const typed = parseTypedTags(inp.value);
+      typed.forEach(t => {
+        if (!quickTagsDraft.includes(t)) quickTagsDraft.push(t);
+      });
+      inp.value = '';
+    }
     function suggestTagsForNote(title, content) {
       const text = `${title} ${content}`.toLowerCase();
       const sugg = new Set();
@@ -1598,13 +1625,14 @@
       if (/\b(prompt|bertindak sebagai|buatkan|ai|chatgpt|gemini)\b/.test(text)) sugg.add('Prompt');
       if (extractSmartVars(content).length > 0) sugg.add('SmartVar');
       if (/\b(function|const |let |var |<script|html|css)\b/.test(text)) sugg.add('Kode');
-      notes.forEach(n => (n.tags || []).forEach(t => { if (sugg.size < 8) sugg.add(t); }));
-      return [...sugg].slice(0, 8);
+      notes.forEach(n => (n.tags || []).forEach(t => { if (sugg.size < 10) sugg.add(t); }));
+      const hidden = new Set(getHiddenTagSuggs());
+      return [...sugg].filter(t => !hidden.has(t.toLowerCase())).slice(0, 8);
     }
     function renderQuickTagPopup(title, content) {
       const selEl = $('quickTagSelected');
       selEl.innerHTML = quickTagsDraft.map(t => `
-        <button type="button" data-rm="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1">#${escapeHtml(t)} <span>×</span></button>
+        <button type="button" data-rm="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1">#${escapeHtml(t)} <span class="opacity-80">×</span></button>
       `).join('');
       selEl.querySelectorAll('button').forEach(b => b.onclick = () => {
         quickTagsDraft = quickTagsDraft.filter(x => x !== b.dataset.rm);
@@ -1613,18 +1641,47 @@
       const suggEl = $('quickTagSuggestions');
       const suggs = suggestTagsForNote(title, content).filter(t => !quickTagsDraft.includes(t));
       suggEl.innerHTML = suggs.map(t => `
-        <button type="button" data-add="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-slate-700 dark:text-slate-200 text-xs font-medium">+ #${escapeHtml(t)}</button>
+        <div class="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 overflow-hidden">
+          <button type="button" data-add="${escapeHtml(t)}" class="pl-2.5 pr-1.5 py-1 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-slate-700 dark:text-slate-200 text-xs font-medium">+ #${escapeHtml(t)}</button>
+          <button type="button" data-hide-sugg="${escapeHtml(t)}" title="Hapus saran tag" class="pr-2 pl-1 py-1 text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs leading-none">×</button>
+        </div>
       `).join('') || '<span class="text-xs text-slate-400">Tidak ada saran lain</span>';
-      suggEl.querySelectorAll('button').forEach(b => b.onclick = () => {
+      suggEl.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
         const val = b.dataset.add;
         if (!quickTagsDraft.includes(val)) quickTagsDraft.push(val);
+        renderQuickTagPopup(title, content);
+      });
+      suggEl.querySelectorAll('[data-hide-sugg]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        addHiddenTagSugg(b.dataset.hideSugg);
         renderQuickTagPopup(title, content);
       });
     }
     function finalizeSaveNote(tagsToSave) {
       const title = $('noteTitle').value.trim();
-      const content = $('noteContent').value.trim();
-      saveNoteToFirebase({ ...draftNote, title, content, tags: tagsToSave, type: autoDetectType(content) });
+      if (draftNote?.type === 'debt') {
+        const content = $('debtNoteTextarea').value.trim();
+        const debtAmount = Number($('debtAmountInput').value) || 0;
+        const debtPayments = Array.isArray(draftNote.debtPayments) ? draftNote.debtPayments : [];
+        saveNoteToFirebase({
+          ...draftNote,
+          title,
+          content,
+          debtAmount,
+          debtPayments,
+          tags: tagsToSave,
+          type: 'debt'
+        });
+      } else {
+        const content = $('noteContent').value.trim();
+        saveNoteToFirebase({
+          ...draftNote,
+          title,
+          content,
+          tags: tagsToSave,
+          type: autoDetectType(content)
+        });
+      }
       $('quickTagModal').classList.add('hidden');
       $('quickTagModal').classList.remove('flex');
       try { localStorage.removeItem('keepnext_draft'); } catch (_) {}
@@ -1643,16 +1700,23 @@
       $('quickTagModal').classList.remove('hidden');
       $('quickTagModal').classList.add('flex');
     };
-    $('quickTagAddBtn').onclick = () => {
-      const v = $('quickTagInput').value.trim().replace(/^#+/, '');
-      if (v && !quickTagsDraft.includes(v)) quickTagsDraft.push(v);
-      $('quickTagInput').value = '';
-      renderQuickTagPopup($('noteTitle').value, $('noteContent').value);
-    };
+    if ($('quickTagAddBtn')) {
+      $('quickTagAddBtn').onclick = () => {
+        absorbTypedTags();
+        renderQuickTagPopup($('noteTitle').value, $('noteContent').value);
+      };
+    }
     $('quickTagInput').onkeydown = (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); $('quickTagAddBtn').click(); }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        absorbTypedTags();
+        finalizeSaveNote(quickTagsDraft);
+      }
     };
-    $('quickTagConfirmBtn').onclick = () => finalizeSaveNote(quickTagsDraft);
+    $('quickTagConfirmBtn').onclick = () => {
+      absorbTypedTags();
+      finalizeSaveNote(quickTagsDraft);
+    };
     $('quickTagSkipBtn').onclick = () => finalizeSaveNote(draftNote.tags || []);
     $('closeQuickTagModal').onclick = () => {
       $('quickTagModal').classList.add('hidden');
