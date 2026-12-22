@@ -183,15 +183,38 @@
       return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
 
-    // ---------- Helper Catat Hutang ----------
+    // ---------- Helper Buku Hutang Multi-Orang ----------
     function formatRupiah(num = 0) {
       const n = Math.max(0, Math.round(Number(num) || 0));
       return 'Rp ' + n.toLocaleString('id-ID');
     }
 
-    function getDebtStats(note) {
-      const total = Math.max(0, Number(note?.debtAmount) || 0);
-      const payments = Array.isArray(note?.debtPayments) ? note.debtPayments : [];
+    function normalizeDebtEntries(note) {
+      if (Array.isArray(note?.debtEntries) && note.debtEntries.length > 0) {
+        return note.debtEntries.map((e, idx) => ({
+          id: e.id || ('d_' + idx + '_' + (e.name || '').replace(/\W+/g, '')),
+          name: e.name || '',
+          amount: Math.max(0, Number(e.amount) || 0),
+          note: e.note || '',
+          payments: Array.isArray(e.payments) ? e.payments : []
+        }));
+      }
+      // Backward compatibility untuk catatan hutang lama (1 orang per catatan)
+      if ((Number(note?.debtAmount) || 0) > 0 || (Array.isArray(note?.debtPayments) && note.debtPayments.length > 0)) {
+        return [{
+          id: 'd_legacy_0',
+          name: (note?.title || 'Tanpa nama').trim(),
+          amount: Math.max(0, Number(note?.debtAmount) || 0),
+          note: (note?.content || '').trim(),
+          payments: Array.isArray(note?.debtPayments) ? note.debtPayments : []
+        }];
+      }
+      return [];
+    }
+
+    function getDebtEntryStats(entry) {
+      const total = Math.max(0, Number(entry?.amount) || 0);
+      const payments = Array.isArray(entry?.payments) ? entry.payments : [];
       const paid = payments.reduce((sum, p) => sum + (Number(p?.amount) || 0), 0);
       const remaining = Math.max(0, total - paid);
       const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
@@ -199,13 +222,44 @@
       return { total, paid, remaining, pct, isPaid, payments };
     }
 
-    function buildDebtWaMessage(note) {
-      const name = (note?.title || 'Kakak/Abang').trim();
-      const { total, remaining, isPaid } = getDebtStats(note);
+    function getDebtStats(note) {
+      const entries = normalizeDebtEntries(note);
+      let total = 0, paid = 0, unpaidCount = 0, paidCount = 0;
+      entries.forEach(e => {
+        const st = getDebtEntryStats(e);
+        total += st.total;
+        paid += st.paid;
+        if (st.isPaid) paidCount++;
+        else if (st.total > 0 || st.remaining > 0) unpaidCount++;
+      });
+      const remaining = Math.max(0, total - paid);
+      const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+      const isPaid = total > 0 && remaining === 0 && unpaidCount === 0;
+      return { total, paid, remaining, pct, isPaid, unpaidCount, paidCount, entries };
+    }
+
+    function buildDebtEntryWaMessage(entry) {
+      const name = (entry?.name || 'Kakak/Abang').trim();
+      const { total, remaining, isPaid } = getDebtEntryStats(entry);
       if (isPaid) {
         return `Izin info Kakak/Abang ${name}, pembayaran sebesar ${formatRupiah(total)} sudah lunas ya. Makasih banyak!`;
       }
       return `Izin info Kakak/Abang ${name}, untuk sisa kemarin tinggal ${formatRupiah(remaining)} (dari total ${formatRupiah(total)}). Kabari ya kalau sudah transfer, makasih banyak sebelumnya!`;
+    }
+
+    function buildDebtWaMessage(note) {
+      const { entries, remaining, isPaid } = getDebtStats(note);
+      if (entries.length === 1) return buildDebtEntryWaMessage(entries[0]);
+      const title = (note?.title || 'Buku Hutang').trim();
+      if (isPaid) return `Rekap ${title}: Semua sudah lunas. Makasih banyak!`;
+      const unpaidLines = entries
+        .map(e => ({ e, st: getDebtEntryStats(e) }))
+        .filter(x => !x.st.isPaid && x.st.remaining > 0)
+        .map(x => `• ${x.e.name || 'Tanpa nama'}: ${formatRupiah(x.st.remaining)}`);
+      return `Rekap ${title} (Belum Lunas):
+${unpaidLines.join('\n')}
+
+Total sisa: ${formatRupiah(remaining)}`;
     }
 
     function getColorClasses(colorId) {
@@ -933,27 +987,41 @@
       if (!content) return '';
 
       if (note.type === 'debt') {
-        const { total, paid, remaining, pct, isPaid } = getDebtStats(note);
+        const { total, remaining, pct, isPaid, unpaidCount, paidCount, entries } = getDebtStats(note);
+        const unpaidEntries = entries.map(e => ({ e, st: getDebtEntryStats(e) })).filter(x => !x.st.isPaid && x.st.remaining > 0);
+        const previewItems = unpaidEntries.slice(0, 3);
+        const hiddenUnpaid = Math.max(0, unpaidEntries.length - previewItems.length);
         return `
           <div class="space-y-2 text-xs sm:text-sm">
             <div class="flex items-center justify-between gap-2">
               <span class="font-extrabold text-sm sm:text-base ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
-                ${isPaid ? formatRupiah(total) : 'Sisa ' + formatRupiah(remaining)}
+                ${isPaid ? 'Lunas ' + formatRupiah(total) : 'Sisa ' + formatRupiah(remaining)}
               </span>
               <span class="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${isPaid ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'}">
-                ${isPaid ? 'LUNAS ✓' : 'BELUM LUNAS'}
+                ${isPaid ? 'LUNAS ✓' : unpaidCount + ' Belum Lunas'}
               </span>
             </div>
-            <div class="space-y-1">
-              <div class="flex items-center gap-2">
-                <div class="flex-1 h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                  <div class="h-full rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-indigo-500'} transition-all" style="width:${pct}%"></div>
-                </div>
-                <span class="text-[10px] font-semibold opacity-60">${pct}%</span>
+            <div class="flex items-center gap-2">
+              <div class="flex-1 h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+                <div class="h-full rounded-full ${isPaid ? 'bg-emerald-500' : 'bg-indigo-500'} transition-all" style="width:${pct}%"></div>
               </div>
-              <p class="text-[11px] opacity-65">Total ${formatRupiah(total)}${paid > 0 ? ' • Dibayar ' + formatRupiah(paid) : ''}</p>
+              <span class="text-[10px] font-semibold opacity-60">${pct}%</span>
             </div>
-            ${content ? `<p class="text-xs opacity-80 line-clamp-2 break-words">${escapeHtml(content)}</p>` : ''}
+            ${entries.length > 0 ? `
+              <div class="space-y-0.5 pt-0.5 text-[11px] opacity-85">
+                ${previewItems.map(x => `
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="truncate">• ${escapeHtml(x.e.name || 'Tanpa nama')}</span>
+                    <span class="font-semibold flex-shrink-0">${formatRupiah(x.st.remaining)}</span>
+                  </div>
+                `).join('')}
+                ${hiddenUnpaid > 0 || paidCount > 0 ? `
+                  <div class="text-[10px] opacity-60 pt-0.5">
+                    ${hiddenUnpaid > 0 ? `+ ${hiddenUnpaid} belum lunas` : ''}${hiddenUnpaid > 0 && paidCount > 0 ? ' • ' : ''}${paidCount > 0 ? `${paidCount} lunas ✓` : ''}
+                  </div>
+                ` : ''}
+              </div>
+            ` : `<p class="text-[11px] opacity-55 italic">Belum ada daftar orang.</p>`}
           </div>
         `;
       }
@@ -1335,12 +1403,54 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    let expandedDebtId = null;
+    let debtFilterState = 'all';
+    let debtSearchTerm = '';
+    let pendingDebtInputs = {}; // { entryId: '100000' }
+
+    function commitPendingDebtPayments() {
+      if (!draftNote || draftNote.type !== 'debt') return;
+      const entries = draftNote.debtEntries || [];
+      let committed = 0;
+      Object.entries(pendingDebtInputs).forEach(([id, raw]) => {
+        const amt = Number(raw) || 0;
+        if (amt > 0) {
+          const entry = entries.find(e => e.id === id);
+          if (entry) {
+            entry.payments = Array.isArray(entry.payments) ? entry.payments : [];
+            entry.payments.push({ amount: amt, note: '', ts: Date.now() });
+            committed++;
+          }
+        }
+      });
+      pendingDebtInputs = {};
+      return committed;
+    }
+
+    function updateDebtSummaryUI() {
+      if (!draftNote || draftNote.type !== 'debt') return;
+      const { total, paid, remaining, pct, isPaid, unpaidCount, paidCount } = getDebtStats(draftNote);
+      $('debtRemainingText').textContent = isPaid ? 'Rp 0' : formatRupiah(remaining);
+      $('debtRemainingText').className = `text-xl font-extrabold leading-tight ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+      $('debtStatusBadge').textContent = isPaid ? 'SEMUA LUNAS ✓' : `${unpaidCount} BELUM LUNAS`;
+      $('debtStatusBadge').className = `text-[10px] font-bold px-2.5 py-1 rounded-full text-white flex-shrink-0 ${isPaid ? 'bg-emerald-600' : 'bg-rose-600'}`;
+      $('debtSummaryCard').className = `p-3.5 rounded-2xl border space-y-2 ${isPaid ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-rose-500/10 border-rose-500/20'}`;
+      $('debtProgressBar').style.width = `${pct}%`;
+      $('debtPaidSummary').textContent = `Terkumpul: ${formatRupiah(paid)} dari ${formatRupiah(total)}`;
+      $('debtCountSummary').textContent = `${unpaidCount} belum lunas • ${paidCount} lunas`;
+    }
+
     function renderDebtEditor() {
       const container = $('debtEditorContainer');
       if (!container) return;
       const isDebt = draftNote?.type === 'debt';
       container.classList.toggle('hidden', !isDebt);
       if (!isDebt) return;
+
+      // Ensure debtEntries normalized
+      if (!Array.isArray(draftNote.debtEntries)) {
+        draftNote.debtEntries = normalizeDebtEntries(draftNote);
+      }
 
       // Hide non-debt editor areas
       $('checklistToolbar').classList.add('hidden');
@@ -1349,67 +1459,264 @@
       $('mdPreviewContainer').classList.add('hidden');
       $('smartVarDetectBar').classList.add('hidden');
       $('modalPreviewBtn').classList.add('hidden');
-      $('noteTitle').placeholder = 'Nama orang / tempat...';
+      $('noteTitle').placeholder = 'Judul buku hutang (mis: Hutang Desember)...';
 
       const locked = !!draftNote.isLocked;
-      $('debtAmountInput').disabled = locked;
-      $('debtNoteTextarea').disabled = locked;
-      $('debtAddPaymentRow').classList.toggle('hidden', locked);
+      $('debtAddEntryBtn').classList.toggle('hidden', locked);
 
-      const { total, paid, remaining, pct, isPaid, payments } = getDebtStats({
-        debtAmount: Number($('debtAmountInput').value) || 0,
-        debtPayments: draftNote.debtPayments || []
+      updateDebtSummaryUI();
+
+      // Filter chip UI
+      document.querySelectorAll('#debtFilterChips button').forEach(btn => {
+        const active = btn.dataset.debtFilter === debtFilterState;
+        btn.className = active
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 shadow-sm text-indigo-600 dark:text-indigo-400'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold opacity-70 hover:opacity-100';
       });
 
-      $('debtRemainingText').textContent = isPaid ? 'Rp 0' : formatRupiah(remaining);
-      $('debtRemainingText').className = `text-base font-extrabold ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
-      $('debtStatusBadge').textContent = isPaid ? 'LUNAS ✓' : 'BELUM LUNAS';
-      $('debtStatusBadge').className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${isPaid ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`;
-      $('debtStatusBox').className = `px-3.5 py-2 rounded-xl border flex items-center justify-between ${isPaid ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-rose-500/10 border-rose-500/20'}`;
-      $('debtProgressBar').style.width = `${pct}%`;
-      $('debtPaidSummary').textContent = `Dibayar: ${formatRupiah(paid)}`;
+      const q = (debtSearchTerm || '').trim().toLowerCase();
+      const filtered = draftNote.debtEntries.filter(e => {
+        if (q && !(e.name || '').toLowerCase().includes(q) && !(e.note || '').toLowerCase().includes(q)) return false;
+        const st = getDebtEntryStats(e);
+        if (debtFilterState === 'unpaid') return !st.isPaid && (st.remaining > 0 || st.total === 0);
+        if (debtFilterState === 'paid') return st.isPaid;
+        return true;
+      });
 
-      const listEl = $('debtPaymentsList');
-      if (payments.length === 0) {
-        listEl.innerHTML = '<p class="text-[11px] opacity-50 italic py-2 text-center">Belum ada riwayat pembayaran.</p>';
-      } else {
-        listEl.innerHTML = payments.map((p, i) => `
-          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5 text-xs">
-            <div class="min-w-0">
-              <span class="font-bold text-emerald-600 dark:text-emerald-400">${formatRupiah(p.amount)}</span>
-              <span class="opacity-60 ml-1.5">${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
-              ${p.note ? `<span class="opacity-75 block sm:inline sm:ml-1.5 truncate">• ${escapeHtml(p.note)}</span>` : ''}
-            </div>
-            ${!locked ? `<button type="button" data-rm-pay="${i}" class="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10" title="Hapus pembayaran"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>` : ''}
-          </div>
-        `).join('');
-        listEl.querySelectorAll('[data-rm-pay]').forEach(btn => {
-          btn.onclick = () => {
-            draftNote.debtPayments.splice(Number(btn.dataset.rmPay), 1);
-            renderDebtEditor();
-          };
-        });
+      const listEl = $('debtEntriesList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-xs opacity-50 italic py-6 text-center">${draftNote.debtEntries.length === 0 ? 'Belum ada orang. Tekan "+ Tambah Orang Baru".' : 'Tidak ada nama yang cocok.'}</p>`;
+        if (window.lucide) lucide.createIcons();
+        return;
       }
+
+      listEl.innerHTML = filtered.map(entry => {
+        const st = getDebtEntryStats(entry);
+        const isOpen = expandedDebtId === entry.id;
+        const pendingVal = pendingDebtInputs[entry.id] || '';
+        const hasPending = Number(pendingVal) > 0;
+
+        const rowHeader = `
+          <button type="button" data-debt-toggle="${escapeHtml(entry.id)}"
+            class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <i data-lucide="${isOpen ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4 opacity-50 flex-shrink-0"></i>
+              <div class="min-w-0 flex-1">
+                <span class="font-bold text-sm truncate block">${escapeHtml(entry.name || 'Nama baru')}</span>
+                ${!isOpen && entry.note ? `<span class="text-[11px] opacity-60 truncate block">${escapeHtml(entry.note)}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              ${st.isPaid
+                ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">LUNAS ✓</span>`
+                : `<span class="text-xs sm:text-sm font-extrabold text-rose-600 dark:text-rose-400">${formatRupiah(st.remaining)}</span>`
+              }
+            </div>
+          </button>`;
+
+        if (!isOpen) {
+          return `<div class="rounded-xl border border-black/8 dark:border-white/8 bg-black/[0.02] dark:bg-white/[0.03] overflow-hidden">${rowHeader}</div>`;
+        }
+
+        const paymentsHtml = st.payments.length === 0
+          ? `<p class="text-[11px] opacity-45 italic py-1">Belum ada riwayat bayar.</p>`
+          : st.payments.map((p, pi) => `
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] text-xs">
+                <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-emerald-600 dark:text-emerald-400">${formatRupiah(p.amount)}</span>
+                  <span class="opacity-50 text-[11px]">${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
+                  ${p.note ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">${escapeHtml(p.note)}</span>` : ''}
+                </div>
+                ${!locked ? `<button type="button" data-debt-rm-pay="${escapeHtml(entry.id)}" data-pay-idx="${pi}" class="p-0.5 rounded text-slate-400 hover:text-rose-500" title="Hapus pembayaran"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>` : ''}
+              </div>
+            `).join('');
+
+        return `
+          <div class="rounded-2xl border border-indigo-400/50 bg-indigo-500/[0.03] dark:bg-indigo-400/[0.04] overflow-hidden shadow-sm">
+            ${rowHeader}
+            <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-black/5 dark:border-white/5">
+              <!-- Nama, Total & Keterangan -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold opacity-60 mb-0.5">Nama</label>
+                  <input type="text" data-debt-name="${escapeHtml(entry.id)}" value="${escapeHtml(entry.name || '')}" ${locked ? 'disabled' : ''} placeholder="Nama orang..."
+                    class="w-full px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white/70 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold opacity-60 mb-0.5">Total Hutang (Rp)</label>
+                  <input type="number" inputmode="numeric" min="0" data-debt-amount="${escapeHtml(entry.id)}" value="${entry.amount || ''}" ${locked ? 'disabled' : ''} placeholder="0"
+                    class="w-full px-2.5 py-1.5 text-xs font-bold rounded-lg bg-white/70 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+              <div>
+                <input type="text" data-debt-note="${escapeHtml(entry.id)}" value="${escapeHtml(entry.note || '')}" ${locked ? 'disabled' : ''} placeholder="Keterangan singkat (mis: Cicilan hp)..."
+                  class="w-full px-2.5 py-1.5 text-xs rounded-lg bg-white/70 dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+
+              <!-- Riwayat Bayar -->
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[10px] font-semibold opacity-65">
+                  <span>Riwayat Bayar</span>
+                  <span>Total: ${formatRupiah(st.paid)}</span>
+                </div>
+                <div class="space-y-1 max-h-36 overflow-y-auto">${paymentsHtml}</div>
+              </div>
+
+              <!-- Input Bayar 1 Baris Sejajar dengan Tag Inline Cash / TF -->
+              ${!locked ? `
+                <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-black/35 border border-black/10 dark:border-white/10 focus-within:ring-2 focus-within:ring-emerald-500 transition">
+                  <span class="text-xs font-semibold opacity-50 flex-shrink-0">Rp</span>
+                  <input type="number" inputmode="numeric" min="1" data-debt-pay-inp="${escapeHtml(entry.id)}" value="${escapeHtml(pendingVal)}" placeholder="Nominal bayar..."
+                    class="flex-1 min-w-0 bg-transparent text-xs font-bold outline-none" />
+                  <div data-debt-tag-group="${escapeHtml(entry.id)}" class="${hasPending ? 'flex' : 'hidden'} items-center gap-1 flex-shrink-0">
+                    <button type="button" data-debt-quick-pay="${escapeHtml(entry.id)}" data-method="Cash"
+                      class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-sm transition active:scale-95">Cash</button>
+                    <button type="button" data-debt-quick-pay="${escapeHtml(entry.id)}" data-method="TF"
+                      class="px-2 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold shadow-sm transition active:scale-95">TF</button>
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Aksi Baris: Copy WA & Hapus Orang -->
+              <div class="flex items-center justify-between pt-1">
+                <button type="button" data-debt-wa="${escapeHtml(entry.id)}"
+                  class="px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-indigo-600 hover:text-white text-[11px] font-semibold flex items-center gap-1 transition">
+                  <i data-lucide="copy" class="w-3 h-3"></i> Copy Pesan WA
+                </button>
+                ${!locked ? `
+                  <button type="button" data-debt-del="${escapeHtml(entry.id)}"
+                    class="px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-500/10 text-[11px] font-semibold flex items-center gap-1 transition">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i> Hapus
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      // Event bindings
+      listEl.querySelectorAll('[data-debt-toggle]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.debtToggle;
+          expandedDebtId = (expandedDebtId === id) ? null : id;
+          renderDebtEditor();
+        };
+      });
+
+      listEl.querySelectorAll('[data-debt-name]').forEach(inp => {
+        inp.oninput = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === inp.dataset.debtName);
+          if (entry) {
+            entry.name = inp.value;
+            const titleEl = listEl.querySelector(`[data-debt-toggle="${entry.id}"] .font-bold`);
+            if (titleEl) titleEl.textContent = inp.value || 'Nama baru';
+          }
+        };
+      });
+
+      listEl.querySelectorAll('[data-debt-amount]').forEach(inp => {
+        inp.oninput = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === inp.dataset.debtAmount);
+          if (entry) {
+            entry.amount = Math.max(0, Number(inp.value) || 0);
+            updateDebtSummaryUI();
+          }
+        };
+      });
+
+      listEl.querySelectorAll('[data-debt-note]').forEach(inp => {
+        inp.oninput = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === inp.dataset.debtNote);
+          if (entry) entry.note = inp.value;
+        };
+      });
+
+      // Inline payment input: show/hide [Cash] [TF] chips immediately
+      listEl.querySelectorAll('[data-debt-pay-inp]').forEach(inp => {
+        inp.oninput = () => {
+          const id = inp.dataset.debtPayInp;
+          pendingDebtInputs[id] = inp.value;
+          const group = listEl.querySelector(`[data-debt-tag-group="${id}"]`);
+          if (group) {
+            const show = (Number(inp.value) || 0) > 0;
+            group.classList.toggle('hidden', !show);
+            group.classList.toggle('flex', show);
+          }
+        };
+      });
+
+      // Quick tap Cash / TF -> immediately add payment with tag, clear input, re-render
+      listEl.querySelectorAll('[data-debt-quick-pay]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.debtQuickPay;
+          const method = btn.dataset.method;
+          const entry = draftNote.debtEntries.find(e => e.id === id);
+          const amt = Number(pendingDebtInputs[id]) || 0;
+          if (!entry || amt <= 0) return;
+          entry.payments = Array.isArray(entry.payments) ? entry.payments : [];
+          entry.payments.push({ amount: amt, note: method, ts: Date.now() });
+          delete pendingDebtInputs[id];
+          renderDebtEditor();
+          showToast(`${formatRupiah(amt)} (${method}) dicatat!`);
+        };
+      });
+
+      listEl.querySelectorAll('[data-debt-rm-pay]').forEach(btn => {
+        btn.onclick = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.debtRmPay);
+          if (!entry) return;
+          entry.payments.splice(Number(btn.dataset.payIdx), 1);
+          renderDebtEditor();
+        };
+      });
+
+      listEl.querySelectorAll('[data-debt-wa]').forEach(btn => {
+        btn.onclick = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.debtWa);
+          if (!entry) return;
+          copyTextSafe(buildDebtEntryWaMessage(entry)).then(ok => showToast(ok ? `Pesan WA ${entry.name || ''} tersalin!` : 'Gagal menyalin'));
+        };
+      });
+
+      listEl.querySelectorAll('[data-debt-del]').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.dataset.debtDel;
+          const entry = draftNote.debtEntries.find(e => e.id === id);
+          if (!entry) return;
+          if (!confirm(`Hapus "${entry.name || 'orang ini'}" dari daftar?`)) return;
+          draftNote.debtEntries = draftNote.debtEntries.filter(e => e.id !== id);
+          delete pendingDebtInputs[id];
+          if (expandedDebtId === id) expandedDebtId = null;
+          renderDebtEditor();
+        };
+      });
+
       if (window.lucide) lucide.createIcons();
     }
 
-    $('debtAmountInput').oninput = () => {
-      draftNote.debtAmount = Number($('debtAmountInput').value) || 0;
+    $('debtSearchInput').oninput = (e) => {
+      debtSearchTerm = e.target.value;
       renderDebtEditor();
     };
-    $('debtAddPayBtn').onclick = () => {
-      const amt = Number($('debtPayAmountInput').value) || 0;
-      if (amt <= 0) return showToast('Masukkan nominal pembayaran');
-      const note = $('debtPayNoteInput').value.trim();
-      draftNote.debtPayments = Array.isArray(draftNote.debtPayments) ? draftNote.debtPayments : [];
-      draftNote.debtPayments.push({ amount: amt, note, ts: Date.now() });
-      $('debtPayAmountInput').value = '';
-      $('debtPayNoteInput').value = '';
+    document.querySelectorAll('#debtFilterChips button').forEach(btn => {
+      btn.onclick = () => {
+        debtFilterState = btn.dataset.debtFilter;
+        renderDebtEditor();
+      };
+    });
+    $('debtAddEntryBtn').onclick = () => {
+      if (!Array.isArray(draftNote.debtEntries)) draftNote.debtEntries = [];
+      const newId = 'd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+      draftNote.debtEntries.push({ id: newId, name: '', amount: 0, note: '', payments: [] });
+      expandedDebtId = newId;
+      debtFilterState = 'all';
+      debtSearchTerm = '';
+      $('debtSearchInput').value = '';
       renderDebtEditor();
-      showToast('Pembayaran dicatat!');
-    };
-    $('debtPayAmountInput').onkeydown = (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); $('debtAddPayBtn').click(); }
+      setTimeout(() => {
+        const inp = $('debtEntriesList').querySelector(`[data-debt-name="${newId}"]`);
+        if (inp) inp.focus();
+      }, 30);
     };
 
     function openNoteModal(note = null) {
@@ -1426,10 +1733,12 @@
       $('noteContent').value = draftNote.content || '';
       $('modalPreviewBtn').classList.toggle('hidden', draftNote.type === 'debt');
       if (draftNote.type === 'debt') {
-        $('debtAmountInput').value = draftNote.debtAmount || '';
-        $('debtNoteTextarea').value = draftNote.content || '';
-        $('debtPayAmountInput').value = '';
-        $('debtPayNoteInput').value = '';
+        draftNote.debtEntries = normalizeDebtEntries(draftNote);
+        pendingDebtInputs = {};
+        debtFilterState = 'all';
+        debtSearchTerm = '';
+        $('debtSearchInput').value = '';
+        expandedDebtId = draftNote.debtEntries.length === 1 ? draftNote.debtEntries[0].id : null;
       }
       applyModalColor(draftNote.color || 'default');
       renderModalImages();
@@ -1517,10 +1826,11 @@
     $('fabDebtBtn').onclick = () => {
       toggleFabMenu(false);
       window._smartVarEditorMode = false;
+      const firstId = 'd_' + Date.now();
       openNoteModal({
         title: '', content: '', color: 'default', tags: ['Hutang'], images: [],
         isPinned: false, isLocked: false, isArchived: false, isTrashed: false,
-        type: 'debt', debtAmount: 0, debtPayments: [], history: []
+        type: 'debt', debtEntries: [{ id: firstId, name: '', amount: 0, note: '', payments: [] }], history: []
       });
       setTimeout(() => $('noteTitle').focus(), 120);
     };
@@ -1575,13 +1885,13 @@
     };
     $('modalCopyBtn').onclick = () => {
       if (draftNote?.type === 'debt') {
+        commitPendingDebtPayments();
         const tempNote = {
           ...draftNote,
           title: $('noteTitle').value.trim(),
-          debtAmount: Number($('debtAmountInput').value) || 0,
-          debtPayments: draftNote.debtPayments || []
+          debtEntries: draftNote.debtEntries || []
         };
-        copyTextSafe(buildDebtWaMessage(tempNote)).then(ok => showToast(ok ? 'Pesan pengingat WA tersalin!' : 'Gagal menyalin'));
+        copyTextSafe(buildDebtWaMessage(tempNote)).then(ok => showToast(ok ? 'Rekap WA tersalin!' : 'Gagal menyalin'));
       } else {
         handleSmartCopy($('noteContent').value || $('noteTitle').value);
       }
@@ -1660,15 +1970,15 @@
     function finalizeSaveNote(tagsToSave) {
       const title = $('noteTitle').value.trim();
       if (draftNote?.type === 'debt') {
-        const content = $('debtNoteTextarea').value.trim();
-        const debtAmount = Number($('debtAmountInput').value) || 0;
-        const debtPayments = Array.isArray(draftNote.debtPayments) ? draftNote.debtPayments : [];
+        commitPendingDebtPayments();
+        const debtEntries = (draftNote.debtEntries || []).filter(e => (e.name || '').trim() || (Number(e.amount) || 0) > 0 || (e.payments || []).length > 0);
         saveNoteToFirebase({
           ...draftNote,
           title,
-          content,
-          debtAmount,
-          debtPayments,
+          content: '',
+          debtEntries,
+          debtAmount: null,
+          debtPayments: null,
           tags: tagsToSave,
           type: 'debt'
         });
@@ -1691,8 +2001,8 @@
     }
     $('saveNoteBtn').onclick = () => {
       const title = $('noteTitle').value.trim();
-      const content = draftNote?.type === 'debt' ? $('debtNoteTextarea').value.trim() : $('noteContent').value.trim();
-      const hasDebt = draftNote?.type === 'debt' && (Number($('debtAmountInput').value) || 0) > 0;
+      const content = draftNote?.type === 'debt' ? '' : $('noteContent').value.trim();
+      const hasDebt = draftNote?.type === 'debt' && (draftNote.debtEntries || []).some(e => (e.name || '').trim() || (Number(e.amount) || 0) > 0);
       if (!title && !content && !hasDebt && !(draftNote.images || []).length) { closeNoteModal(); return; }
       quickTagsDraft = [...(draftNote.tags || [])];
       $('quickTagInput').value = '';
