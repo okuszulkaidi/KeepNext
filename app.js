@@ -39,6 +39,9 @@
     let draftNote = null;
     let pendingVarText = '';
     let lightboxCurrent = { url: '', name: '' };
+    let isPreviewMode = false;
+    let isFocusMode = false;
+    let isChecklistVisualMode = false;
 
     const $ = (id) => document.getElementById(id);
 
@@ -74,7 +77,7 @@
       }
     }
 
-    // Render cached notes immediately on open (no blocking login overlay)
+    // Render cached notes immediately on open
     try {
       const _cached = localStorage.getItem('keepnext_cache');
       if (_cached) {
@@ -83,7 +86,35 @@
       }
     } catch (_) {}
 
-    // Auth State Handler (runs silently in background)
+    // Share Target PWA Android Handler
+    function checkShareTarget() {
+      const params = new URLSearchParams(window.location.search);
+      const sTitle = params.get('share_title') || '';
+      const sText = params.get('share_text') || '';
+      const sUrl = params.get('share_url') || '';
+      if (!sTitle && !sText && !sUrl) return;
+
+      const combined = [sText, sUrl].filter(Boolean).join('\n\n').trim();
+      window.history.replaceState({}, document.title, window.location.pathname);
+
+      setTimeout(() => {
+        openNoteModal({
+          title: sTitle.trim(),
+          content: combined,
+          color: 'default',
+          tags: ['Share'],
+          images: [],
+          isPinned: false,
+          isLocked: false,
+          isArchived: false,
+          isTrashed: false,
+          type: autoDetectType(combined)
+        });
+        showToast('Konten diterima dari fitur Share!');
+      }, 250);
+    }
+
+    // Auth State Handler
     onAuthStateChanged(auth, async (user) => {
       $('authLoading').classList.add('hidden');
       if (user) {
@@ -109,6 +140,7 @@
         } catch (_) {}
         renderApp();
         fetchNotesFromFirebase();
+        checkShareTarget();
       } else {
         currentUser = null;
         $('authScreen').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
@@ -228,7 +260,7 @@
       canvas.width = Math.max(1, Math.round(img.width * scale));
       canvas.height = Math.max(1, Math.round(img.height * scale));
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff'; // PNG transparan -> latar putih, bukan hitam
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       return new Promise((resolve, reject) =>
@@ -253,7 +285,6 @@
     }
 
     let storageWarned = false;
-    // Unggah ke Firebase Storage; jika gagal, cadangkan sebagai base64 agar gambar tidak hilang
     async function processImageFile(file) {
       try {
         const base = (file.name || '').replace(/\.[^.]+$/, '') || `gambar-${Date.now()}`;
@@ -280,7 +311,6 @@
       return ((note && note.images) || []).map(i => i && i.path).filter(Boolean);
     }
 
-    // Hapus file Storage hanya jika tidak dipakai catatan lain (mis. hasil duplikat)
     function cleanupStoragePaths(paths) {
       const inUse = new Set(notes.flatMap(notePaths));
       [...new Set(paths)].filter(p => !inUse.has(p)).forEach(p => {
@@ -328,7 +358,6 @@
     const savePending = (p) => { try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)); } catch (_) {} };
     function markPending(id, entry) {
       const p = loadPending();
-      // pertahankan versi dasar paling awal supaya deteksi konflik tetap benar
       if (entry.op === 'put' && p[id] && p[id].op === 'put') entry.base = p[id].base;
       p[id] = entry;
       savePending(p);
@@ -359,8 +388,6 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
     }
 
-    // Kirim ke server. Jika perangkat lain sudah mengubah catatan yang sama,
-    // versi di perangkat ini disimpan sebagai salinan "(konflik)" - tidak ada data yang tertimpa.
     async function pushNote(payload, baseUpdatedAt, force = false) {
       try {
         if (!force && baseUpdatedAt) {
@@ -432,7 +459,6 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const byId = new Map((data ? Object.entries(data) : []).map(([id, val]) => [id, { id, ...val }]));
-        // perubahan lokal yang belum terkirim tetap menang sampai berhasil disinkronkan
         const pending = loadPending();
         for (const id of Object.keys(pending)) {
           if (pending[id].op === 'del') byId.delete(id);
@@ -456,17 +482,28 @@
       }
     }
 
-    // opts.force: timpa tanpa cek konflik (impor); opts.keepTime: jangan ubah updatedAt (migrasi)
     async function saveNoteToFirebase(noteObj, opts = {}) {
       setSyncStatus('Menyimpan...');
       const isNew = !noteObj.id;
       const id = noteObj.id || newNoteId();
       const baseUpdatedAt = isNew ? 0 : (noteObj.updatedAt || 0);
       const now = Date.now();
-      const payload = { ...noteObj, id, updatedAt: opts.keepTime && noteObj.updatedAt ? noteObj.updatedAt : now };
+      const old = notes.find(n => n.id === id);
+
+      // Riwayat Versi (Snapshot) — simpan hingga 5 versi terakhir jika isi/judul berubah
+      let history = Array.isArray(noteObj.history) ? [...noteObj.history] : (old && Array.isArray(old.history) ? [...old.history] : []);
+      if (old && !opts.skipHistory && (old.content !== noteObj.content || old.title !== noteObj.title)) {
+        history.unshift({
+          ts: old.updatedAt || Date.now(),
+          title: old.title || '',
+          content: old.content || ''
+        });
+        history = history.slice(0, 5);
+      }
+
+      const payload = { ...noteObj, id, history, updatedAt: opts.keepTime && noteObj.updatedAt ? noteObj.updatedAt : now };
       if (!payload.createdAt) payload.createdAt = now;
 
-      const old = notes.find(n => n.id === id);
       upsertLocal(payload);
       saveCacheSafe(notes);
       renderApp();
@@ -497,14 +534,13 @@
       }
     }
 
-    // Sinkron otomatis saat aplikasi dibuka kembali / koneksi pulih
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && currentUser && Date.now() - lastFetchAt > 15000
           && $('noteModal').classList.contains('hidden')) fetchNotesFromFirebase();
     });
     window.addEventListener('online', () => { if (currentUser) fetchNotesFromFirebase(); });
 
-    // POPUP INSERT SMART VARIABLE (SAAT BUAT/EDIT)
+    // ---------- Smart Variable + Riwayat 5 Isian Terakhir ----------
     function insertVariableIntoTextarea(varName) {
       const clean = (varName || '').trim().replace(/[{}]/g, '');
       if (!clean) return;
@@ -580,10 +616,22 @@
     function saveVarMemory(mem) {
       try { localStorage.setItem('keepnext_var_memory', JSON.stringify(mem)); } catch {}
     }
+    function getVarHistoryList(mem, norm) {
+      const entry = mem[norm];
+      if (!entry) return [];
+      if (Array.isArray(entry)) return entry;
+      return [String(entry)];
+    }
+
     let pendingVarItems = [];
     function updateSmartVarDetectBar() {
       const bar = $('smartVarDetectBar');
       if (!bar) return;
+      if (isChecklistVisualMode || isPreviewMode) {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        return;
+      }
       const text = $('noteContent').value || '';
       const vars = extractSmartVars(text);
       const isActive = window._smartVarEditorMode || vars.length > 0;
@@ -622,15 +670,30 @@
       pendingVarItems = vars;
       const mem = getVarMemory();
       const container = $('varInputsContainer');
-      container.innerHTML = vars.map(v => {
-        const lastVal = mem[v.norm] || '';
+      container.innerHTML = vars.map((v, idx) => {
+        const hist = getVarHistoryList(mem, v.norm);
+        const lastVal = hist[0] || '';
+        const chipsHtml = hist.length > 0
+          ? `<div class="flex flex-wrap gap-1 mt-1.5">
+              ${hist.map(h => `<button type="button" data-fill-idx="${idx}" data-fill-val="${escapeHtml(h)}" class="px-2 py-0.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-300 text-[11px] font-medium transition truncate max-w-[180px]">${escapeHtml(h)}</button>`).join('')}
+            </div>`
+          : '';
         return `
         <div>
           <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 block mb-1">${escapeHtml(v.raw)}</label>
-          <input data-var-norm="${escapeHtml(v.norm)}" type="text" value="${escapeHtml(lastVal)}" placeholder="Masukkan ${escapeHtml(v.raw)}..."
+          <input id="varInp_${idx}" data-var-norm="${escapeHtml(v.norm)}" type="text" value="${escapeHtml(lastVal)}" placeholder="Masukkan ${escapeHtml(v.raw)}..."
             class="var-input w-full px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500" />
+          ${chipsHtml}
         </div>`;
       }).join('');
+
+      container.querySelectorAll('[data-fill-idx]').forEach(btn => {
+        btn.onclick = () => {
+          const inp = $(`varInp_${btn.dataset.fillIdx}`);
+          if (inp) { inp.value = btn.dataset.fillVal; inp.focus(); }
+        };
+      });
+
       $('varModal').classList.remove('hidden');
       $('varModal').classList.add('flex');
       container.querySelector('input')?.focus();
@@ -645,7 +708,9 @@
         const item = pendingVarItems.find(x => x.norm === norm);
         if (!item) return;
         if (val) {
-          mem[norm] = val;
+          let list = getVarHistoryList(mem, norm).filter(x => x !== val);
+          list.unshift(val);
+          mem[norm] = list.slice(0, 5);
           item.samples.forEach(s => { result = result.split(s).join(val); });
         }
       });
@@ -670,6 +735,174 @@
       return 'text';
     }
 
+    // ---------- Markdown Preview Renderer ----------
+    function renderMarkdownSafe(md = '') {
+      let html = escapeHtml(md);
+      // Code blocks ```...```
+      html = html.replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`);
+      // Inline code `...`
+      html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+      // Tables
+      html = html.replace(/(?:^\|.+\|\n?)+/gm, (tableBlock) => {
+        const rows = tableBlock.trim().split('\n').filter(r => r.trim());
+        if (rows.length < 2) return tableBlock;
+        let out = '<table>';
+        rows.forEach((row, i) => {
+          if (/^\|[\s\-:|]+\|$/.test(row.trim())) return;
+          const cells = row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+          const tag = i === 0 ? 'th' : 'td';
+          out += '<tr>' + cells.map(c => `<${tag}>${c}</${tag}>`).join('') + '</tr>';
+        });
+        out += '</table>';
+        return out;
+      });
+      // Headings
+      html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+      html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+      html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+      // Blockquotes
+      html = html.replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>');
+      // Checklists
+      html = html.replace(/^- \[x\] (.+)$/gim, '<div class="flex items-center gap-2 my-1"><span class="w-4 h-4 rounded bg-indigo-600 text-white inline-flex items-center justify-center text-[10px]">✓</span><span class="line-through opacity-60">$1</span></div>');
+      html = html.replace(/^- \[ \] (.+)$/gim, '<div class="flex items-center gap-2 my-1"><span class="w-4 h-4 rounded border border-slate-400 inline-flex"></span><span>$1</span></div>');
+      // Lists
+      html = html.replace(/^- (.+)$/gm, '<ul><li>$1</li></ul>').replace(/<\/ul>\n<ul>/g, '\n');
+      // Bold & Italic
+      html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+      // Links
+      html = html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" class="underline text-indigo-600 dark:text-indigo-400 break-all">$1</a>');
+      // Paragraphs / Line breaks
+      html = html.replace(/\n/g, '<br/>');
+      return html;
+    }
+
+    // ---------- Interactive Visual Checklist Editor ----------
+    function parseChecklistItems(text = '') {
+      const lines = text.split('\n');
+      const items = [];
+      lines.forEach(line => {
+        if (!line.trim()) return;
+        const checked = /^\[x\]|^-\s*\[x\]/i.test(line.trim());
+        const label = line.replace(/^(-\s*)?\[[ xX]\]\s*|^-\s*/i, '');
+        items.push({ checked, label });
+      });
+      return items;
+    }
+
+    function serializeChecklistItems(items) {
+      return items.map(it => `${it.checked ? '- [x]' : '- [ ]'} ${it.label}`).join('\n');
+    }
+
+    function renderChecklistEditor() {
+      const container = $('checklistEditorContainer');
+      const toolbar = $('checklistToolbar');
+      const items = parseChecklistItems($('noteContent').value || '');
+      const locked = !!draftNote?.isLocked;
+
+      const doneCount = items.filter(x => x.checked).length;
+      $('checklistProgressText').textContent = `${doneCount}/${items.length} selesai`;
+
+      toolbar.classList.toggle('hidden', !isChecklistVisualMode && autoDetectType($('noteContent').value || '') !== 'checklist');
+      $('toggleChecklistModeBtn').textContent = isChecklistVisualMode ? 'Edit Teks' : 'Mode Checklist';
+
+      if (!isChecklistVisualMode) {
+        container.classList.add('hidden');
+        if (!isPreviewMode) $('noteContent').classList.remove('hidden');
+        return;
+      }
+
+      container.classList.remove('hidden');
+      $('noteContent').classList.add('hidden');
+      $('mdPreviewContainer').classList.add('hidden');
+
+      container.innerHTML = items.map((it, i) => `
+        <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/5 dark:border-white/5 hover:border-indigo-400/50 transition group">
+          <button type="button" data-cl-toggle="${i}" ${locked ? 'disabled' : ''}
+            class="w-5 h-5 rounded-md border-2 flex-shrink-0 flex items-center justify-center transition ${it.checked ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'border-slate-300 dark:border-slate-600 hover:border-indigo-500'}">
+            ${it.checked ? '<span class="text-xs font-bold leading-none">✓</span>' : ''}
+          </button>
+          <input type="text" data-cl-text="${i}" value="${escapeHtml(it.label)}" ${locked ? 'disabled' : ''} placeholder="Tulis item..."
+            class="flex-1 bg-transparent text-sm outline-none min-w-0 ${it.checked ? 'line-through opacity-55' : ''}" />
+          ${!locked ? `<button type="button" data-cl-del="${i}" class="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition" title="Hapus item">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>` : ''}
+        </div>
+      `).join('') + (!locked ? `
+        <button type="button" id="clAddItemBtn" class="w-full flex items-center gap-2 px-3 py-2.5 mt-1 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 hover:text-indigo-600 hover:border-indigo-400 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i> Tambah item daftar
+        </button>
+      ` : '');
+
+      container.querySelectorAll('[data-cl-toggle]').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.clToggle);
+          items[idx].checked = !items[idx].checked;
+          $('noteContent').value = serializeChecklistItems(items);
+          renderChecklistEditor();
+        };
+      });
+
+      container.querySelectorAll('[data-cl-text]').forEach(inp => {
+        inp.oninput = () => {
+          const idx = Number(inp.dataset.clText);
+          items[idx].label = inp.value;
+          $('noteContent').value = serializeChecklistItems(items);
+        };
+        inp.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const idx = Number(inp.dataset.clText);
+            items.splice(idx + 1, 0, { checked: false, label: '' });
+            $('noteContent').value = serializeChecklistItems(items);
+            renderChecklistEditor();
+            setTimeout(() => container.querySelector(`[data-cl-text="${idx + 1}"]`)?.focus(), 20);
+          }
+        };
+      });
+
+      container.querySelectorAll('[data-cl-del]').forEach(btn => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.clDel);
+          items.splice(idx, 1);
+          $('noteContent').value = serializeChecklistItems(items);
+          renderChecklistEditor();
+        };
+      });
+
+      const addBtn = $('clAddItemBtn');
+      if (addBtn) {
+        addBtn.onclick = () => {
+          items.push({ checked: false, label: '' });
+          $('noteContent').value = serializeChecklistItems(items);
+          renderChecklistEditor();
+          setTimeout(() => container.querySelector(`[data-cl-text="${items.length - 1}"]`)?.focus(), 20);
+        };
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    $('toggleChecklistModeBtn').onclick = () => {
+      isChecklistVisualMode = !isChecklistVisualMode;
+      if (isChecklistVisualMode) isPreviewMode = false;
+      updatePreviewUI();
+      renderChecklistEditor();
+      updateSmartVarDetectBar();
+    };
+
+    $('resetChecklistBtn').onclick = () => {
+      if (draftNote?.isLocked) return showToast('Catatan terkunci');
+      const items = parseChecklistItems($('noteContent').value || '');
+      if (!items.some(x => x.checked)) return showToast('Semua item sudah belum dicentang');
+      if (!confirm('Hapus semua centang pada daftar ini?')) return;
+      items.forEach(x => x.checked = false);
+      $('noteContent').value = serializeChecklistItems(items);
+      renderChecklistEditor();
+      showToast('Semua centang direset!');
+    };
+
+    // ---------- Format Card Content (Checklist lebih rapi & enak dilihat) ----------
     function formatCardContent(note) {
       const content = note.content || '';
       if (!content) return '';
@@ -679,21 +912,32 @@
       }
 
       if (note.type === 'checklist') {
-        const lines = content.split('\n');
+        const lines = content.split('\n').filter(l => l.trim());
+        const totalItems = lines.length;
+        const doneItems = lines.filter(l => /^\[x\]|^-\s*\[x\]/i.test(l.trim())).length;
+        const pct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
+
+        let html = `<div class="space-y-1.5 text-xs sm:text-sm">`;
+        if (totalItems > 1) {
+          html += `<div class="flex items-center gap-2 mb-1.5">
+            <div class="flex-1 h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+              <div class="h-full rounded-full bg-indigo-500 transition-all" style="width:${pct}%"></div>
+            </div>
+            <span class="text-[10px] font-semibold opacity-60">${doneItems}/${totalItems}</span>
+          </div>`;
+        }
         let rendered = 0;
-        let html = `<div class="space-y-1 text-xs sm:text-sm">`;
-        lines.forEach((l, lineIdx) => {
+        content.split('\n').forEach((l, lineIdx) => {
           if (!l.trim() || rendered >= 8) return;
           rendered++;
           const checked = /^\[x\]|^-\s*\[x\]/i.test(l.trim());
-          const clean = l.replace(/^(-\s*)?\[[ x]\]\s*|^-\s*/i, '');
-          html += `<div class="flex items-start gap-2" data-chk-note="${note.id}" data-chk-line="${lineIdx}">
-            <button type="button" class="mt-0.5 w-3.5 h-3.5 rounded border flex-shrink-0 flex items-center justify-center transition ${checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-400 hover:border-indigo-500'}">${checked ? '✓' : ''}</button>
-            <span class="${checked ? 'line-through opacity-60' : ''}">${escapeHtml(clean)}</span>
+          const clean = l.replace(/^(-\s*)?\[[ xX]\]\s*|^-\s*/i, '');
+          html += `<div class="flex items-start gap-2.5 py-0.5" data-chk-note="${note.id}" data-chk-line="${lineIdx}">
+            <button type="button" class="mt-0.5 w-4 h-4 rounded-md border flex-shrink-0 flex items-center justify-center transition ${checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-400 hover:border-indigo-500'}">${checked ? '<span class="text-[10px] font-bold">✓</span>' : ''}</button>
+            <span class="leading-snug ${checked ? 'line-through opacity-55' : ''}">${escapeHtml(clean)}</span>
           </div>`;
         });
-        const totalItems = lines.filter(l => l.trim()).length;
-        if (totalItems > 8) html += `<div class="text-[11px] opacity-60">+ ${totalItems - 8} lainnya...</div>`;
+        if (totalItems > 8) html += `<div class="text-[11px] font-medium opacity-60 pt-0.5">+ ${totalItems - 8} item lainnya...</div>`;
         html += `</div>`;
         return html;
       }
@@ -791,9 +1035,9 @@
         const lines = (note.content || '').split('\n');
         const line = lines[lineIdx] || '';
         const isChecked = /^\[x\]|^-\s*\[x\]/i.test(line.trim());
-        const clean = line.replace(/^(-\s*)?\[[ x]\]\s*|^-\s*/i, '');
+        const clean = line.replace(/^(-\s*)?\[[ xX]\]\s*|^-\s*/i, '');
         lines[lineIdx] = isChecked ? `- [ ] ${clean}` : `- [x] ${clean}`;
-        saveNoteToFirebase({ ...note, content: lines.join('\n') });
+        saveNoteToFirebase({ ...note, content: lines.join('\n') }, { skipHistory: true });
       });
 
       el.querySelectorAll('[data-tag-filter]').forEach(b => b.onclick = (e) => {
@@ -804,7 +1048,7 @@
 
       el.querySelectorAll('[data-pin]').forEach(b => b.onclick = (e) => {
         e.stopPropagation();
-        saveNoteToFirebase({ ...note, isPinned: !note.isPinned });
+        saveNoteToFirebase({ ...note, isPinned: !note.isPinned }, { skipHistory: true });
         showToast(!note.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
       });
 
@@ -827,7 +1071,7 @@
 
       el.querySelectorAll('[data-restore]').forEach(b => b.onclick = (e) => {
         e.stopPropagation();
-        saveNoteToFirebase({ ...note, isTrashed: false });
+        saveNoteToFirebase({ ...note, isTrashed: false }, { skipHistory: true });
         showToast('Catatan dipulihkan');
       });
 
@@ -933,6 +1177,83 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function updatePreviewUI() {
+      const btn = $('modalPreviewBtn');
+      const prev = $('mdPreviewContainer');
+      const ta = $('noteContent');
+      if (isPreviewMode) {
+        isChecklistVisualMode = false;
+        $('checklistEditorContainer').classList.add('hidden');
+        ta.classList.add('hidden');
+        prev.classList.remove('hidden');
+        prev.innerHTML = renderMarkdownSafe(ta.value || '') || '<p class="opacity-40 italic">Tidak ada isi untuk dipratinjau.</p>';
+        btn.innerHTML = '<i data-lucide="edit-3" class="w-4 h-4 text-indigo-500"></i>';
+        btn.title = 'Kembali ke Edit';
+      } else {
+        prev.classList.add('hidden');
+        if (!isChecklistVisualMode) ta.classList.remove('hidden');
+        btn.innerHTML = '<i data-lucide="eye" class="w-4 h-4"></i>';
+        btn.title = 'Mode Preview Markdown';
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    $('modalPreviewBtn').onclick = () => {
+      isPreviewMode = !isPreviewMode;
+      updatePreviewUI();
+      updateSmartVarDetectBar();
+    };
+
+    $('modalFocusBtn').onclick = () => {
+      isFocusMode = !isFocusMode;
+      const card = $('noteModalCard');
+      card.classList.toggle('sm:max-w-2xl', !isFocusMode);
+      card.classList.toggle('sm:max-w-5xl', isFocusMode);
+      card.classList.toggle('sm:h-[94vh]', isFocusMode);
+      $('modalFocusBtn').innerHTML = isFocusMode ? '<i data-lucide="minimize-2" class="w-4 h-4 text-indigo-500"></i>' : '<i data-lucide="maximize-2" class="w-4 h-4"></i>';
+      if (window.lucide) lucide.createIcons();
+    };
+
+    // ---------- History Modal (Snapshots) ----------
+    $('modalHistoryBtn').onclick = () => {
+      const hist = draftNote?.history || [];
+      const list = $('historyList');
+      if (!hist.length) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">Belum ada riwayat perubahan.</p>';
+      } else {
+        list.innerHTML = hist.map((h, i) => `
+          <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">${new Date(h.ts).toLocaleString('id-ID', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' })}</span>
+              <button type="button" data-restore-ver="${i}" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">Pulihkan</button>
+            </div>
+            <div class="text-xs font-bold truncate">${escapeHtml(h.title || '(Tanpa judul)')}</div>
+            <div class="text-[11px] opacity-75 line-clamp-3 whitespace-pre-wrap">${escapeHtml(h.content || '')}</div>
+          </div>
+        `).join('');
+        list.querySelectorAll('[data-restore-ver]').forEach(btn => {
+          btn.onclick = () => {
+            const ver = hist[Number(btn.dataset.restoreVer)];
+            if (!ver) return;
+            $('noteTitle').value = ver.title || '';
+            $('noteContent').value = ver.content || '';
+            $('historyModal').classList.add('hidden');
+            $('historyModal').classList.remove('flex');
+            autoResizeTextarea();
+            if (isChecklistVisualMode) renderChecklistEditor();
+            showToast('Versi dipulihkan ke editor! Klik Simpan untuk menerapkan.');
+          };
+        });
+      }
+      $('historyModal').classList.remove('hidden');
+      $('historyModal').classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    };
+    $('closeHistoryModal').onclick = () => {
+      $('historyModal').classList.add('hidden');
+      $('historyModal').classList.remove('flex');
+    };
+
     function applyLockUI() {
       const locked = !!draftNote.isLocked;
       $('noteTitle').disabled = locked;
@@ -942,22 +1263,29 @@
       $('openInsertVarBtn').classList.toggle('opacity-40', locked);
       $('modalDeleteBtn').classList.toggle('hidden', locked || !editingNoteId);
       $('lockNotice').classList.toggle('hidden', !locked);
+      $('modalHistoryBtn').classList.toggle('hidden', !editingNoteId || !(draftNote.history || []).length);
       $('modalLockBtn').innerHTML = locked ? '<i data-lucide="lock" class="w-4 h-4 text-amber-600"></i>' : '<i data-lucide="unlock" class="w-4 h-4"></i>';
       $('modalPinBtn').innerHTML = draftNote.isPinned ? '<i data-lucide="pin" class="w-4 h-4 text-indigo-600 fill-indigo-600"></i>' : '<i data-lucide="pin" class="w-4 h-4"></i>';
       if (window.lucide) lucide.createIcons();
     }
 
     function openNoteModal(note = null) {
-      editingNoteId = note ? note.id : null;
+      editingNoteId = note && note.id ? note.id : null;
       draftNote = note ? JSON.parse(JSON.stringify(note)) : {
         title: '', content: '', color: 'default', tags: [], images: [],
-        isPinned: false, isLocked: false, isArchived: false, isTrashed: false, type: 'text'
+        isPinned: false, isLocked: false, isArchived: false, isTrashed: false, type: 'text', history: []
       };
+      isPreviewMode = false;
+      isChecklistVisualMode = (draftNote.type === 'checklist' || autoDetectType(draftNote.content || '') === 'checklist');
+
       $('noteTitle').value = draftNote.title || '';
       $('noteContent').value = draftNote.content || '';
       applyModalColor(draftNote.color || 'default');
       renderModalImages();
       applyLockUI();
+      updatePreviewUI();
+      renderChecklistEditor();
+      updateSmartVarDetectBar();
       $('noteModal').classList.remove('hidden');
       $('noteModal').classList.add('flex');
       requestAnimationFrame(autoResizeTextarea);
@@ -1003,7 +1331,6 @@
       if (!match) return;
       e.preventDefault();
       if (!match[2].trim()) {
-        // Empty checklist line -> exit checklist mode
         ta.value = val.slice(0, lineStart) + val.slice(pos);
         ta.selectionStart = ta.selectionEnd = lineStart;
       } else {
@@ -1034,15 +1361,13 @@
     $('fabListBtn').onclick = () => {
       toggleFabMenu(false);
       window._smartVarEditorMode = false;
-      openNoteModal(null);
-      draftNote.type = 'checklist';
-      $('noteContent').value = '- [ ] ';
-      updateSmartVarDetectBar();
-      autoResizeTextarea();
+      openNoteModal({
+        title: '', content: '- [ ] ', color: 'default', tags: [], images: [],
+        isPinned: false, isLocked: false, isArchived: false, isTrashed: false, type: 'checklist', history: []
+      });
       setTimeout(() => {
-        const ta = $('noteContent');
-        ta.focus();
-        ta.selectionStart = ta.selectionEnd = ta.value.length;
+        const firstInput = $('checklistEditorContainer').querySelector('input[data-cl-text="0"]');
+        if (firstInput) firstInput.focus();
       }, 120);
     };
     $('fabSmartVarBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = true; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('noteContent').focus(), 120); };
@@ -1055,29 +1380,30 @@
       applyLockUI();
       if (editingNoteId) {
         const _c = $('noteContent').value.trim();
-        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) });
+        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) }, { skipHistory: true });
       }
       showToast(draftNote.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
     };
     $('modalLockBtn').onclick = () => {
       draftNote.isLocked = !draftNote.isLocked;
       applyLockUI();
+      if (isChecklistVisualMode) renderChecklistEditor();
       if (editingNoteId) {
         const _c = $('noteContent').value.trim();
-        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) });
+        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) }, { skipHistory: true });
       }
       showToast(draftNote.isLocked ? 'Catatan dikunci' : 'Kunci dibuka');
     };
     $('modalArchiveBtn').onclick = () => {
       draftNote.isArchived = !draftNote.isArchived;
       const _c = $('noteContent').value;
-      saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value, content: _c, type: autoDetectType(_c) });
+      saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value, content: _c, type: autoDetectType(_c) }, { skipHistory: true });
       closeNoteModal();
       showToast(draftNote.isArchived ? 'Dipindah ke Arsip' : 'Dikembalikan ke Catatan');
     };
     $('modalDeleteBtn').onclick = () => {
       if (!editingNoteId) return closeNoteModal();
-      saveNoteToFirebase({ ...draftNote, isTrashed: true, isPinned: false });
+      saveNoteToFirebase({ ...draftNote, isTrashed: true, isPinned: false }, { skipHistory: true });
       closeNoteModal();
       showToast('Dipindah ke Sampah');
     };
@@ -1272,7 +1598,8 @@
         isPinned: false,
         isLocked: false,
         createdAt: Date.now(),
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
+        history: []
       };
       saveNoteToFirebase(copyNote);
       closeNoteModal();
@@ -1360,7 +1687,6 @@
 
     if (window.lucide) lucide.createIcons();
 
-    // Integrated Search Bar Branding: OK + OKUS (Main 1x saat dibuka, lalu diam)
     (function initKeepSearchBranding() {
       const stage = $('keepStage');
       const input = $('searchInput');

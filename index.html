@@ -16,21 +16,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="KeepNext" />
 
-  <!-- Font (link + preconnect, tidak memblokir render seperti @import) -->
+  <!-- Font -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Outfit:wght@600;700;800&family=Syne:wght@800&display=swap" />
 
-  <!-- Library dengan versi tetap (di-cache oleh sw.js untuk mode offline) -->
+  <!-- Library dengan versi tetap -->
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="./tailwind-config.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <link rel="stylesheet" href="./style.css" />
   <style>
-    /* =====================================================================
-       Integrated Search Bar Branding: OK + OKUS (Gaya Google Keep)
-       ===================================================================== */
     :root {
       --ok-text: #1f1f1f;
       --ok-muted: #5f6368;
@@ -42,169 +39,91 @@
       --ok-muted: #9aa0a6;
       --ok-k: #ffffff;
     }
-
-    #searchBarPill {
-      position: relative;
-      overflow: hidden;
-    }
-
-    /* Slot tengah tempat animasi Google Keep berlangsung */
+    #searchBarPill { position: relative; overflow: hidden; }
     .keep-stage {
-      position: relative;
-      flex: 1;
-      height: 36px;
-      display: flex;
-      align-items: center;
-      min-width: 0;
-      overflow: hidden;
+      position: relative; flex: 1; height: 36px;
+      display: flex; align-items: center; min-width: 0; overflow: hidden;
     }
-
-    /* Input asli tetap full area & bisa langsung diketik */
     #searchInput {
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      height: 100%;
-      background: transparent;
-      outline: none;
-      transition: opacity 0.2s ease;
+      position: relative; z-index: 2; width: 100%; height: 100%;
+      background: transparent; outline: none; transition: opacity 0.2s ease;
     }
-    #searchInput::placeholder {
-      color: transparent;
-    }
-    .keep-stage.is-typing #searchInput::placeholder {
-      color: #94a3b8;
-    }
-    .dark .keep-stage.is-typing #searchInput::placeholder {
-      color: #64748b;
-    }
-
-    /* Overlay animasi (tidak menghalangi klik/ketik ke input) */
+    #searchInput::placeholder { color: transparent; }
+    .keep-stage.is-typing #searchInput::placeholder { color: #94a3b8; }
+    .dark .keep-stage.is-typing #searchInput::placeholder { color: #64748b; }
     #keepAnimOverlay {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-      z-index: 1;
-      transition: opacity 0.2s ease;
+      position: absolute; inset: 0; display: flex; align-items: center;
+      justify-content: center; pointer-events: none; z-index: 1; transition: opacity 0.2s ease;
     }
-    .keep-stage.is-typing #keepAnimOverlay {
-      opacity: 0;
-    }
-
-    /* Layer 1: Placeholder "Telusuri KeepNext" — rata kiri */
+    .keep-stage.is-typing #keepAnimOverlay { opacity: 0; }
     .keep-placeholder {
-      position: absolute;
-      left: 0;
-      font-family: 'Inter', sans-serif;
-      font-size: 14.5px;
-      font-weight: 400;
-      color: var(--ok-muted);
-      letter-spacing: 0.01em;
-      white-space: nowrap;
-      opacity: 0;
-      transform: translate3d(0, 8px, 0);
-      will-change: transform, opacity;
+      position: absolute; left: 0; font-family: 'Inter', sans-serif; font-size: 14.5px;
+      font-weight: 400; color: var(--ok-muted); letter-spacing: 0.01em; white-space: nowrap;
+      opacity: 0; transform: translate3d(0, 8px, 0); will-change: transform, opacity;
     }
-
-    /* Layer 2: Brand Logo OK + OKUS — tetap di tengah */
     .ok-keep-brand {
-      position: absolute;
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      user-select: none;
-      will-change: transform, opacity;
+      position: absolute; display: inline-flex; align-items: center; gap: 9px;
+      user-select: none; will-change: transform, opacity;
     }
     .ok-keep-logo {
-      width: 24px;
-      height: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      will-change: transform, opacity;
+      width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; will-change: transform, opacity;
     }
-    .ok-keep-logo svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    /* Cincin muter 1x halus lalu berhenti */
+    .ok-keep-logo svg { width: 100%; height: 100%; display: block; }
     .ok-ring-spin {
       transform-origin: 20px 20px;
       animation: okRingOnce 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    @keyframes okRingOnce {
-      from { transform: rotate(0deg); }
-      to   { transform: rotate(360deg); }
-    }
-
+    @keyframes okRingOnce { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .ok-keep-text {
-      font-family: var(--ok-font);
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: 0.12em;
-      color: var(--ok-text);
-      display: inline-flex;
-      align-items: center;
-      line-height: 1;
+      font-family: var(--ok-font); font-weight: 700; font-size: 16px; letter-spacing: 0.12em;
+      color: var(--ok-text); display: inline-flex; align-items: center; line-height: 1;
     }
-    .ok-keep-text .ch {
-      display: inline-block;
-      will-change: transform, opacity;
-    }
-
-    /* Main 1x saat baru dibuka (total 3.2 detik), lalu berhenti di "Telusuri KeepNext" */
-    .anim-keep .ok-keep-logo {
-      animation: keepLogoOnce 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .anim-keep .ok-keep-text .ch {
-      animation: keepCharOnce 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
+    .ok-keep-text .ch { display: inline-block; will-change: transform, opacity; }
+    .anim-keep .ok-keep-logo { animation: keepLogoOnce 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-keep .ok-keep-text .ch { animation: keepCharOnce 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .anim-keep .ok-keep-text .ch:nth-child(1) { animation-delay: 0.04s; }
     .anim-keep .ok-keep-text .ch:nth-child(2) { animation-delay: 0.08s; }
     .anim-keep .ok-keep-text .ch:nth-child(3) { animation-delay: 0.12s; }
     .anim-keep .ok-keep-text .ch:nth-child(4) { animation-delay: 0.16s; }
-
-    .anim-keep .keep-placeholder {
-      animation: keepPlaceholderIn 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    /* Saat selesai / sudah pernah main, langsung tampil diam */
-    .keep-stage.anim-done .ok-keep-brand {
-      opacity: 0;
-      pointer-events: none;
-    }
-    .keep-stage.anim-done .keep-placeholder {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-
+    .anim-keep .keep-placeholder { animation: keepPlaceholderIn 3.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .keep-stage.anim-done .ok-keep-brand { opacity: 0; pointer-events: none; }
+    .keep-stage.anim-done .keep-placeholder { opacity: 1; transform: translate3d(0, 0, 0); }
     @keyframes keepLogoOnce {
       0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.8); }
       18% { opacity: 1; transform: translate3d(0, -1px, 0) scale(1.04); }
       28%, 62% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
       78%, 100% { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.85); }
     }
-
     @keyframes keepCharOnce {
       0% { opacity: 0; transform: translate3d(0, 8px, 0); }
       18% { opacity: 1; transform: translate3d(0, -1px, 0); }
       28%, 62% { opacity: 1; transform: translate3d(0, 0, 0); }
       78%, 100% { opacity: 0; transform: translate3d(0, -10px, 0); }
     }
-
     @keyframes keepPlaceholderIn {
       0%, 66% { opacity: 0; transform: translate3d(0, 10px, 0); }
       88%, 100% { opacity: 1; transform: translate3d(0, 0, 0); }
     }
+
+    /* Markdown Preview Styling */
+    .md-preview h1 { font-size: 1.35rem; font-weight: 800; margin: 0.75rem 0 0.4rem; }
+    .md-preview h2 { font-size: 1.15rem; font-weight: 700; margin: 0.65rem 0 0.35rem; }
+    .md-preview h3 { font-size: 1rem; font-weight: 700; margin: 0.5rem 0 0.25rem; }
+    .md-preview ul { list-style: disc; padding-left: 1.25rem; margin: 0.4rem 0; }
+    .md-preview ol { list-style: decimal; padding-left: 1.25rem; margin: 0.4rem 0; }
+    .md-preview li { margin: 0.2rem 0; }
+    .md-preview p { margin: 0.35rem 0; line-height: 1.6; }
+    .md-preview pre { background: rgba(15, 23, 42, 0.92); color: #6ee7b7; padding: 0.75rem; border-radius: 0.75rem; overflow-x: auto; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; margin: 0.5rem 0; }
+    .md-preview code { background: rgba(148, 163, 184, 0.2); padding: 0.1rem 0.35rem; border-radius: 0.3rem; font-family: 'JetBrains Mono', monospace; font-size: 0.85em; }
+    .md-preview pre code { background: transparent; padding: 0; }
+    .md-preview blockquote { border-left: 3px solid #6366f1; padding-left: 0.75rem; margin: 0.5rem 0; opacity: 0.85; font-style: italic; }
+    .md-preview table { width: 100%; border-collapse: collapse; margin: 0.6rem 0; font-size: 0.85rem; }
+    .md-preview th, .md-preview td { border: 1px solid rgba(148, 163, 184, 0.35); padding: 0.4rem 0.6rem; text-align: left; }
+    .md-preview th { background: rgba(99, 102, 241, 0.12); font-weight: 700; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-oled dark:text-slate-100 min-h-screen pb-24 transition-colors duration-200">
-
 
   <!-- AUTH OVERLAY (GOOGLE LOGIN) -->
   <div id="authScreen" class="hidden opacity-0 pointer-events-none fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-50 dark:bg-oled px-6 transition-opacity duration-300">
@@ -212,12 +131,10 @@
       <img src="./icon-192.png" alt="KUS Logo" class="w-20 h-20 mx-auto rounded-2xl shadow-lg object-cover mb-5 border border-slate-200/60 dark:border-slate-700/60" />
       <h1 class="text-2xl font-bold tracking-tight mb-1">KeepNext</h1>
       <p class="text-sm text-slate-500 dark:text-slate-400 mb-7">Prompt, Code & Media Hub Pribadi</p>
-
       <div id="authLoading" class="py-3 text-sm text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
         <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
         <span>Memeriksa sesi login...</span>
       </div>
-
       <button id="googleLoginBtn" class="hidden w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-3 transition">
         <svg class="w-5 h-5 bg-white rounded-full p-0.5" viewBox="0 0 24 24">
           <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
@@ -227,7 +144,6 @@
         </svg>
         <span>Masuk dengan Google</span>
       </button>
-
       <p id="authError" class="hidden mt-4 text-xs font-medium text-rose-500 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-xl"></p>
       <p class="mt-6 text-[11px] text-slate-400">Akses terkunci untuk akun terdaftar.</p>
     </div>
@@ -241,7 +157,6 @@
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
 
-        <!-- Stage Tengah: Input + Animasi OK + OKUS ala Google Keep -->
         <div class="keep-stage anim-keep" id="keepStage">
           <div id="keepAnimOverlay" aria-hidden="true">
             <span class="keep-placeholder">Telusuri KeepNext</span>
@@ -267,9 +182,7 @@
               </div>
             </div>
           </div>
-
-          <input id="searchInput" type="text" placeholder="Telusuri KeepNext"
-            class="text-sm sm:text-base min-w-0" />
+          <input id="searchInput" type="text" placeholder="Telusuri KeepNext" class="text-sm sm:text-base min-w-0" />
         </div>
 
         <div id="syncBadge" class="hidden sm:flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
@@ -304,7 +217,6 @@
       <button id="emptyTrashBtn" class="hidden text-xs font-medium text-rose-500 hover:underline">Kosongkan Sampah</button>
     </div>
 
-    <!-- PINNED SECTION -->
     <section id="pinnedSection" class="mb-6 hidden">
       <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 px-1">
         <i data-lucide="pin" class="w-3.5 h-3.5"></i> Dipasangi Pin
@@ -312,7 +224,6 @@
       <div id="pinnedGrid" class="masonry-grid"></div>
     </section>
 
-    <!-- OTHERS SECTION -->
     <section id="othersSection">
       <div id="othersLabel" class="hidden text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 px-1">
         Lainnya
@@ -320,7 +231,6 @@
       <div id="notesGrid" class="masonry-grid"></div>
     </section>
 
-    <!-- EMPTY STATE -->
     <div id="emptyState" class="hidden flex flex-col items-center justify-center py-20 text-center text-slate-400 dark:text-slate-500">
       <i data-lucide="sticky-note" class="w-16 h-16 mb-3 opacity-30"></i>
       <p class="text-base font-medium">Belum ada catatan di sini</p>
@@ -331,7 +241,7 @@
   <!-- SPEED-DIAL BACKDROP -->
   <div id="fabBackdrop" class="fixed inset-0 bg-black/25 backdrop-blur-[2px] z-30 hidden opacity-0 transition-opacity duration-200"></div>
 
-  <!-- FLOATING ACTION BUTTON (+) SPEED-DIAL ALA GOOGLE KEEP -->
+  <!-- FLOATING ACTION BUTTON (+) SPEED-DIAL -->
   <div class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
     <div id="fabMenu" class="hidden flex-col items-end gap-2.5 mb-1">
       <button id="fabImageBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
@@ -347,7 +257,7 @@
         </span>
       </button>
       <button id="fabListBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
-        <span>List</span>
+        <span>Checklist</span>
         <span class="w-8 h-8 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-sm">
           <i data-lucide="check-square" class="w-4 h-4"></i>
         </span>
@@ -372,7 +282,7 @@
         <img src="./icon-192.png" alt="KUS" class="w-10 h-10 rounded-xl shadow object-cover border border-slate-200/60 dark:border-slate-700/60" />
         <div>
           <h1 class="font-bold text-lg leading-tight">KeepNext</h1>
-          <p class="text-[11px] text-slate-400">v17 • Private Cloud</p>
+          <p class="text-[11px] text-slate-400">v22 • Private Cloud</p>
         </div>
       </div>
       <button id="closeDrawerBtn" class="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -406,7 +316,6 @@
       </div>
     </nav>
 
-    <!-- USER PROFILE & LOGOUT -->
     <div id="userProfileBox" class="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <img id="userAvatar" src="./icon-192.png" alt="User" class="w-8 h-8 rounded-full object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" />
@@ -423,14 +332,24 @@
 
   <!-- NOTE EDITOR MODAL -->
   <div id="noteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4">
-    <div id="noteModalCard" class="w-full h-[100dvh] sm:h-auto sm:max-w-2xl sm:max-h-[92vh] bg-white dark:bg-oledCard rounded-none sm:rounded-3xl shadow-2xl sm:border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden transition-colors">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-black/5 dark:border-white/5">
-        <div class="flex items-center gap-1">
+    <div id="noteModalCard" class="w-full h-[100dvh] sm:h-auto sm:max-w-2xl sm:max-h-[92vh] bg-white dark:bg-oledCard rounded-none sm:rounded-3xl shadow-2xl sm:border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden transition-all duration-200">
+      <!-- Top Bar -->
+      <div class="flex items-center justify-between px-4 py-3 border-b border-black/5 dark:border-white/5 gap-2">
+        <div class="flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar">
           <button id="modalPinBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Pin catatan">
             <i data-lucide="pin" class="w-4 h-4"></i>
           </button>
           <button id="modalLockBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Kunci / Read-Only">
             <i data-lucide="unlock" class="w-4 h-4"></i>
+          </button>
+          <button id="modalHistoryBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition hidden" title="Riwayat Versi">
+            <i data-lucide="history" class="w-4 h-4"></i>
+          </button>
+          <button id="modalPreviewBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Mode Preview Markdown">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+          <button id="modalFocusBtn" class="hidden sm:inline-flex p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Mode Fokus Layar Penuh">
+            <i data-lucide="maximize-2" class="w-4 h-4"></i>
           </button>
           <button id="modalArchiveBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Arsipkan">
             <i data-lucide="archive" class="w-4 h-4"></i>
@@ -443,7 +362,7 @@
           </button>
         </div>
 
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1 flex-shrink-0">
           <span id="lockNotice" class="hidden text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 mr-1">Terkunci</span>
           <button id="closeModalBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition">
             <i data-lucide="x" class="w-5 h-5"></i>
@@ -451,12 +370,33 @@
         </div>
       </div>
 
+      <!-- Body -->
       <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
         <input id="noteTitle" type="text" placeholder="Judul catatan..."
           class="w-full bg-transparent text-xl font-bold outline-none placeholder-slate-400/80" />
 
         <div id="modalImagesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 empty:hidden"></div>
 
+        <!-- Mode Toggle Bar for Checklist / Text -->
+        <div id="checklistToolbar" class="hidden flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/5 dark:border-white/5">
+          <div class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <i data-lucide="list-checks" class="w-4 h-4 text-indigo-500"></i>
+            <span id="checklistProgressText">0/0 selesai</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="resetChecklistBtn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[11px] font-semibold transition flex items-center gap-1">
+              <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Hapus Centang
+            </button>
+            <button id="toggleChecklistModeBtn" type="button" class="px-2.5 py-1 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-black/10 text-[11px] font-semibold transition">
+              Edit Teks
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Checklist Editor Container -->
+        <div id="checklistEditorContainer" class="hidden space-y-1.5"></div>
+
+        <!-- Smart Variable Detect Bar -->
         <div id="smartVarDetectBar" title="Ketuk untuk isi & salin variabel" class="hidden mb-2 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition">
           <div class="flex items-center gap-2 min-w-0">
             <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
@@ -464,10 +404,16 @@
           </div>
           <button id="normalizeVarsBtn" type="button" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">Rapikan {{}}</button>
         </div>
+
+        <!-- Plain Textarea -->
         <textarea id="noteContent" rows="1" placeholder="Tulis catatan..."
           class="w-full bg-transparent text-base outline-none resize-none overflow-hidden leading-relaxed placeholder-slate-400/80 min-h-[45vh] sm:min-h-[260px]"></textarea>
+
+        <!-- Markdown Preview Container -->
+        <div id="mdPreviewContainer" class="hidden md-preview min-h-[45vh] sm:min-h-[260px] text-sm sm:text-base leading-relaxed pb-6"></div>
       </div>
 
+      <!-- Footer -->
       <div class="px-4 py-3 border-t border-black/5 dark:border-white/5 flex flex-wrap items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.02]">
         <div class="flex items-center gap-1.5">
           <label class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition" title="Tambah Gambar (Bisa Banyak)">
@@ -495,7 +441,22 @@
     </div>
   </div>
 
-  <!-- POPUP INSERT SMART VARIABLE (SAAT BUAT/EDIT) -->
+  <!-- MODAL RIWAYAT VERSI (SNAPSHOTS) -->
+  <div id="historyModal" class="fixed inset-0 z-[72] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[80vh] flex flex-col">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <i data-lucide="history" class="w-4 h-4 text-indigo-500"></i> Riwayat Versi Catatan
+        </h3>
+        <button id="closeHistoryModal" class="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="historyList" class="space-y-2.5 overflow-y-auto flex-1 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- POPUP INSERT SMART VARIABLE -->
   <div id="insertVarModal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
     <div class="w-full max-w-sm bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800">
       <div class="flex items-center justify-between mb-3">
@@ -526,7 +487,7 @@
 
   <!-- SMART VARIABLE PROMPT MODAL (SAAT COPY) -->
   <div id="varModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800">
+    <div class="w-full max-w-md bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between mb-3">
         <h3 class="font-bold text-base flex items-center gap-2">
           <i data-lucide="sparkles" class="w-4 h-4 text-indigo-500"></i> Isi Variabel Prompt
@@ -535,7 +496,7 @@
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div id="varInputsContainer" class="space-y-3 mb-4"></div>
+      <div id="varInputsContainer" class="space-y-3.5 mb-4 overflow-y-auto flex-1 pr-1"></div>
       <button id="confirmVarCopyBtn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow">
         Ganti & Salin ke Clipboard
       </button>
