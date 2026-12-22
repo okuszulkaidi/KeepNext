@@ -1753,7 +1753,45 @@ Total sisa: ${formatRupiah(remaining)}`;
       autoResizeTextarea();
     });
 
-    function closeNoteModal() {
+    function autoSaveCurrentNote() {
+      if (!draftNote || draftNote.isLocked || draftNote.isTrashed) return false;
+      const title = ($('noteTitle').value || '').trim();
+      if (draftNote.type === 'debt') {
+        commitPendingDebtPayments();
+        const debtEntries = (draftNote.debtEntries || []).filter(e => (e.name || '').trim() || (Number(e.amount) || 0) > 0 || (e.payments || []).length > 0);
+        const hasDebt = debtEntries.length > 0 || (draftNote.images || []).length > 0;
+        if (!title && !hasDebt) return false;
+        if (title === 'Catatan Hutang' && !hasDebt && !editingNoteId) return false;
+        saveNoteToFirebase({
+          ...draftNote,
+          title: title || 'Catatan Hutang',
+          content: '',
+          debtEntries,
+          debtAmount: null,
+          debtPayments: null,
+          tags: draftNote.tags || ['Hutang'],
+          type: 'debt'
+        });
+      } else {
+        const content = ($('noteContent').value || '').trim();
+        if (!title && !content && !(draftNote.images || []).length) return false;
+        saveNoteToFirebase({
+          ...draftNote,
+          title,
+          content,
+          tags: draftNote.tags || [],
+          type: autoDetectType(content)
+        });
+      }
+      try { localStorage.removeItem('keepnext_draft'); } catch (_) {}
+      window._smartVarEditorMode = false;
+      return true;
+    }
+
+    function closeNoteModal(skipAutoSave = false) {
+      if (!skipAutoSave) {
+        autoSaveCurrentNote();
+      }
       $('noteModal').classList.add('hidden');
       $('noteModal').classList.remove('flex');
     }
@@ -1821,13 +1859,13 @@ Total sisa: ${formatRupiah(remaining)}`;
       draftNote.isArchived = !draftNote.isArchived;
       const _c = $('noteContent').value;
       saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value, content: _c, type: autoDetectType(_c) }, { skipHistory: true });
-      closeNoteModal();
+      closeNoteModal(true);
       showToast(draftNote.isArchived ? 'Dipindah ke Arsip' : 'Dikembalikan ke Catatan');
     };
     $('modalDeleteBtn').onclick = () => {
       if (!editingNoteId) return closeNoteModal();
       saveNoteToFirebase({ ...draftNote, isTrashed: true, isPinned: false }, { skipHistory: true });
-      closeNoteModal();
+      closeNoteModal(true);
       showToast('Dipindah ke Sampah');
     };
     $('modalCopyBtn').onclick = () => {
@@ -1914,49 +1952,24 @@ Total sisa: ${formatRupiah(remaining)}`;
         renderQuickTagPopup(title, content);
       });
     }
-    function finalizeSaveNote(tagsToSave) {
-      const title = $('noteTitle').value.trim();
-      if (draftNote?.type === 'debt') {
-        commitPendingDebtPayments();
-        const debtEntries = (draftNote.debtEntries || []).filter(e => (e.name || '').trim() || (Number(e.amount) || 0) > 0 || (e.payments || []).length > 0);
-        saveNoteToFirebase({
-          ...draftNote,
-          title,
-          content: '',
-          debtEntries,
-          debtAmount: null,
-          debtPayments: null,
-          tags: tagsToSave,
-          type: 'debt'
-        });
-      } else {
-        const content = $('noteContent').value.trim();
-        saveNoteToFirebase({
-          ...draftNote,
-          title,
-          content,
-          tags: tagsToSave,
-          type: autoDetectType(content)
-        });
-      }
+    function applyTagsToDraft(tagsToSave) {
+      if (draftNote) draftNote.tags = [...tagsToSave];
       $('quickTagModal').classList.add('hidden');
       $('quickTagModal').classList.remove('flex');
-      try { localStorage.removeItem('keepnext_draft'); } catch (_) {}
-      window._smartVarEditorMode = false;
-      closeNoteModal();
-      showToast('Catatan tersimpan & tersinkron!');
+      showToast('Tag diperbarui!');
     }
-    $('saveNoteBtn').onclick = () => {
-      const title = $('noteTitle').value.trim();
-      const content = draftNote?.type === 'debt' ? '' : $('noteContent').value.trim();
-      const hasDebt = draftNote?.type === 'debt' && (draftNote.debtEntries || []).some(e => (e.name || '').trim() || (Number(e.amount) || 0) > 0);
-      if (!title && !content && !hasDebt && !(draftNote.images || []).length) { closeNoteModal(); return; }
-      quickTagsDraft = [...(draftNote.tags || [])];
-      $('quickTagInput').value = '';
-      renderQuickTagPopup(title, content);
-      $('quickTagModal').classList.remove('hidden');
-      $('quickTagModal').classList.add('flex');
-    };
+    if ($('modalTagBtn')) {
+      $('modalTagBtn').onclick = () => {
+        if (!draftNote || draftNote.isLocked) return showToast('Catatan terkunci');
+        const title = $('noteTitle').value.trim();
+        const content = draftNote.type === 'debt' ? '' : $('noteContent').value.trim();
+        quickTagsDraft = [...(draftNote.tags || [])];
+        $('quickTagInput').value = '';
+        renderQuickTagPopup(title, content);
+        $('quickTagModal').classList.remove('hidden');
+        $('quickTagModal').classList.add('flex');
+      };
+    }
     if ($('quickTagAddBtn')) {
       $('quickTagAddBtn').onclick = () => {
         absorbTypedTags();
@@ -1967,14 +1980,17 @@ Total sisa: ${formatRupiah(remaining)}`;
       if (e.key === 'Enter') {
         e.preventDefault();
         absorbTypedTags();
-        finalizeSaveNote(quickTagsDraft);
+        applyTagsToDraft(quickTagsDraft);
       }
     };
     $('quickTagConfirmBtn').onclick = () => {
       absorbTypedTags();
-      finalizeSaveNote(quickTagsDraft);
+      applyTagsToDraft(quickTagsDraft);
     };
-    $('quickTagSkipBtn').onclick = () => finalizeSaveNote(draftNote.tags || []);
+    $('quickTagSkipBtn').onclick = () => {
+      $('quickTagModal').classList.add('hidden');
+      $('quickTagModal').classList.remove('flex');
+    };
     $('closeQuickTagModal').onclick = () => {
       $('quickTagModal').classList.add('hidden');
       $('quickTagModal').classList.remove('flex');
@@ -2102,7 +2118,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         history: []
       };
       saveNoteToFirebase(copyNote);
-      closeNoteModal();
+      closeNoteModal(true);
       showToast('Catatan diduplikasi!');
     };
 

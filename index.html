@@ -474,26 +474,26 @@
 
       <!-- Footer -->
       <div class="px-4 py-3 border-t border-black/5 dark:border-white/5 flex flex-wrap items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.02]">
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1">
           <label class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition" title="Tambah Gambar (Bisa Banyak)">
             <i data-lucide="image-plus" class="w-4 h-4"></i>
             <input id="imageUploadInput" type="file" accept="image/*" multiple class="hidden" />
           </label>
+          <button id="modalTagBtn" type="button" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Kelola Tag">
+            <i data-lucide="tag" class="w-4 h-4"></i>
+          </button>
           <button id="openInsertVarBtn" type="button" class="hidden" title="Sisipkan Smart Variable">
             <span>{{}}</span>
           </button>
           <div id="colorPalette" class="flex items-center gap-1.5 ml-1"></div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <button id="modalDeleteBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition flex items-center gap-1">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus
           </button>
           <button id="modalCopyBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-black/5 dark:bg-white/10 hover:bg-black/10 transition flex items-center gap-1">
             <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy
-          </button>
-          <button id="saveNoteBtn" class="px-4 py-1.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow transition">
-            Simpan
           </button>
         </div>
       </div>
