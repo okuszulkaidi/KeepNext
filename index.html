@@ -351,7 +351,7 @@
   </aside>
 
   <!-- NOTE EDITOR MODAL -->
-  <div id="noteModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4">
+  <div id="noteModal" class="fixed inset-0 z-50 hidden items-start sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4">
     <div id="noteModalCard" class="relative w-full h-[100dvh] sm:h-auto sm:max-w-2xl sm:max-h-[92vh] bg-white dark:bg-oledCard rounded-none sm:rounded-3xl shadow-2xl sm:border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden transition-all duration-200">
       <!-- Top Bar -->
       <div class="flex items-center justify-between px-4 py-3 border-b border-black/5 dark:border-white/5 gap-2">
@@ -479,7 +479,7 @@
       </div>
 
       <!-- Popup Menu Titik Tiga (Copy / Hapus) -->
-      <div id="moreMenuPopover" class="hidden absolute bottom-14 right-3 z-20 min-w-[150px] bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5">
+      <div id="moreMenuPopover" class="hidden absolute bottom-16 right-3 z-20 min-w-[150px] bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 py-1.5">
         <button id="modalCopyBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10 flex items-center gap-2.5 transition">
           <i data-lucide="copy" class="w-3.5 h-3.5 opacity-75"></i> Copy
         </button>
@@ -489,32 +489,32 @@
       </div>
 
       <!-- Footer 1 Baris Ala Google Keep (naik tepat di atas keyboard) -->
-      <div id="modalFooterBar" class="relative px-3 py-1.5 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.02]">
-        <div class="flex items-center gap-1">
-          <label class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer transition" title="Tambah Gambar (Bisa Banyak)">
-            <i data-lucide="image-plus" class="w-4 h-4"></i>
+      <div id="modalFooterBar" class="relative px-3 py-2.5 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.02]">
+        <div class="flex items-center gap-2">
+          <label class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center cursor-pointer transition active:scale-95" title="Tambah Gambar (Bisa Banyak)">
+            <i data-lucide="image-plus" class="w-5 h-5"></i>
             <input id="imageUploadInput" type="file" accept="image/*" multiple class="hidden" />
           </label>
-          <button id="modalTagBtn" type="button" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Kelola Tag">
-            <i data-lucide="tag" class="w-4 h-4"></i>
+          <button id="modalTagBtn" type="button" class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition active:scale-95" title="Kelola Tag">
+            <i data-lucide="tag" class="w-5 h-5"></i>
           </button>
-          <button id="modalColorToggleBtn" type="button" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Warna Latar">
-            <i data-lucide="palette" class="w-4 h-4"></i>
+          <button id="modalColorToggleBtn" type="button" class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition active:scale-95" title="Warna Latar">
+            <i data-lucide="palette" class="w-5 h-5"></i>
           </button>
           <button id="openInsertVarBtn" type="button" class="hidden" title="Sisipkan Smart Variable">
             <span>{{}}</span>
           </button>
         </div>
 
-        <div class="flex items-center gap-0.5">
-          <button id="modalUndoBtn" type="button" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition disabled:opacity-30" title="Undo" disabled>
-            <i data-lucide="undo-2" class="w-4 h-4"></i>
+        <div class="flex items-center gap-1.5">
+          <button id="modalUndoBtn" type="button" class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition active:scale-95 disabled:opacity-30" title="Undo" disabled>
+            <i data-lucide="undo-2" class="w-5 h-5"></i>
           </button>
-          <button id="modalRedoBtn" type="button" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition disabled:opacity-30" title="Redo" disabled>
-            <i data-lucide="redo-2" class="w-4 h-4"></i>
+          <button id="modalRedoBtn" type="button" class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition active:scale-95 disabled:opacity-30" title="Redo" disabled>
+            <i data-lucide="redo-2" class="w-5 h-5"></i>
           </button>
-          <button id="modalMoreBtn" type="button" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Menu Lainnya">
-            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+          <button id="modalMoreBtn" type="button" class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition active:scale-95" title="Menu Lainnya">
+            <i data-lucide="more-vertical" class="w-5 h-5"></i>
           </button>
         </div>
       </div>

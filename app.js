@@ -2390,18 +2390,28 @@ Total sisa: ${formatRupiah(remaining)}`;
       }
     });
 
-    // ---------- Naikkan Footer di Atas Keyboard (visualViewport) ----------
+    // ---------- Naikkan Footer di Atas Keyboard (visualViewport, nol celah) ----------
     if (window.visualViewport) {
       const adjustModalForKeyboard = () => {
         const modal = $('noteModal');
         const card = $('noteModalCard');
         if (!modal || !card || modal.classList.contains('hidden')) return;
         if (window.innerWidth < 640) {
-          card.style.height = `${window.visualViewport.height}px`;
+          const vv = window.visualViewport;
+          modal.style.top = `${vv.offsetTop}px`;
+          modal.style.height = `${vv.height}px`;
+          card.style.height = `${vv.height}px`;
         } else {
+          modal.style.top = '';
+          modal.style.height = '';
           card.style.height = '';
         }
       };
       window.visualViewport.addEventListener('resize', adjustModalForKeyboard);
       window.visualViewport.addEventListener('scroll', adjustModalForKeyboard);
+      const _prevOpen = openNoteModal;
+      openNoteModal = function(note = null) {
+        _prevOpen(note);
+        adjustModalForKeyboard();
+      };
     }
