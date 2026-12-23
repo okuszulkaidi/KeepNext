@@ -1590,13 +1590,27 @@ Total sisa: ${formatRupiah(remaining)}`;
                     `<button type="button" data-pay-method="${val}" data-pay-idx="${pi}" data-pay-entry="${escapeHtml(entry.id)}" class="px-2.5 py-0.5 rounded-full border border-black/15 dark:border-white/20 opacity-70 hover:opacity-100 text-[10px] font-bold flex-shrink-0">${label}</button>`
                   ).join('');
 
+              // Tag DP: bisa dinyalakan/dimatikan, terpisah dari Cash/Transfer
+              const dpTag = !locked
+                ? `<button type="button" data-pay-dp="${escapeHtml(entry.id)}" data-pay-idx="${pi}" aria-pressed="${!!p.dp}" class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold flex-shrink-0 ${p.dp ? 'bg-amber-500 border-amber-500 text-white' : 'border-black/15 dark:border-white/20 opacity-70'}">DP</button>`
+                : (p.dp ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white flex-shrink-0">DP</span>` : '');
+
+              // Tanggal: ketuk untuk memilih tanggal lain
+              const d = new Date(p.ts || Date.now());
+              const dateText = d.toLocaleDateString('id-ID', d.getFullYear() === new Date().getFullYear() ? { day:'numeric', month:'short' } : { day:'numeric', month:'short', year:'numeric' });
+              const dateValue = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+              const dateTag = !locked
+                ? `<span class="relative flex-shrink-0 text-[10px] py-1 underline decoration-dotted underline-offset-2">${dateText}<input type="date" data-pay-date="${escapeHtml(entry.id)}" data-pay-idx="${pi}" value="${dateValue}" aria-label="Ubah tanggal pembayaran" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" /></span>`
+                : `<span class="opacity-50 text-[10px] flex-shrink-0">${dateText}</span>`;
+
               return `
               <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.04]">
                 <div class="min-w-0 flex items-center gap-1.5 text-[11px]">
                   <span class="font-bold text-emerald-600 dark:text-emerald-400 truncate">${formatRupiah(p.amount)}</span>
-                  <span class="opacity-50 text-[10px] flex-shrink-0">· ${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
+                  ${dateTag}
                 </div>
                 <div class="flex items-center gap-1.5 flex-shrink-0">
+                  ${dpTag}
                   ${tags}
                   ${!locked ? `<button type="button" data-debt-rm-pay="${escapeHtml(entry.id)}" data-pay-idx="${pi}" class="p-1 rounded text-slate-400 hover:text-rose-500" title="Hapus pembayaran"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
                 </div>
@@ -1715,6 +1729,30 @@ Total sisa: ${formatRupiah(remaining)}`;
           pay.method = btn.dataset.payMethod;
           autoSaveCurrentNote();
           renderDebtEditor();
+        };
+      });
+
+      listEl.querySelectorAll('[data-pay-dp]').forEach(btn => {
+        btn.onclick = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.payDp);
+          const pay = entry?.payments[Number(btn.dataset.payIdx)];
+          if (!pay) return;
+          pay.dp = !pay.dp;
+          autoSaveCurrentNote();
+          renderDebtEditor();
+        };
+      });
+
+      listEl.querySelectorAll('[data-pay-date]').forEach(inp => {
+        inp.onclick = () => { try { inp.showPicker(); } catch {} };
+        inp.onchange = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === inp.dataset.payDate);
+          const pay = entry?.payments[Number(inp.dataset.payIdx)];
+          if (!pay || !inp.value) return;
+          pay.ts = new Date(inp.value + 'T12:00').getTime();
+          autoSaveCurrentNote();
+          renderDebtEditor();
+          showToast('Tanggal diubah');
         };
       });
 
