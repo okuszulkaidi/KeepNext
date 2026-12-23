@@ -1584,14 +1584,16 @@ Total sisa: ${formatRupiah(remaining)}`;
           ? `<p class="text-[11px] opacity-45 italic">Belum ada riwayat bayar.</p>`
           : st.payments.map((p, pi) => {
               const method = p.method;
-              const tags = method
+              const tags = method && !locked
+                ? `<button type="button" data-pay-method="${method === 'cash' ? 'transfer' : 'cash'}" data-pay-idx="${pi}" data-pay-entry="${escapeHtml(entry.id)}" title="Ketuk untuk ganti" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white flex-shrink-0">${method === 'cash' ? 'Cash' : 'Transfer'}</button>`
+                : method
                 ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white flex-shrink-0">${method === 'cash' ? 'Cash' : 'Transfer'}</span>`
                 : [['cash', 'Cash'], ['transfer', 'Transfer']].map(([val, label]) =>
                     `<button type="button" data-pay-method="${val}" data-pay-idx="${pi}" data-pay-entry="${escapeHtml(entry.id)}" class="px-2.5 py-0.5 rounded-full border border-black/15 dark:border-white/20 opacity-70 hover:opacity-100 text-[10px] font-bold flex-shrink-0">${label}</button>`
                   ).join('');
 
               // Tag DP: bisa dinyalakan/dimatikan, terpisah dari Cash/Transfer
-              const dpTag = !locked
+              const dpTag = !locked && (p.dp || !st.payments.some(x => x.dp))
                 ? `<button type="button" data-pay-dp="${escapeHtml(entry.id)}" data-pay-idx="${pi}" aria-pressed="${!!p.dp}" class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold flex-shrink-0 ${p.dp ? 'bg-amber-500 border-amber-500 text-white' : 'border-black/15 dark:border-white/20 opacity-70'}">DP</button>`
                 : (p.dp ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white flex-shrink-0">DP</span>` : '');
 
@@ -1725,7 +1727,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         btn.onclick = () => {
           const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.payEntry);
           const pay = entry?.payments[Number(btn.dataset.payIdx)];
-          if (!pay || pay.method) return; // Permanen setelah dipilih
+          if (!pay) return;
           pay.method = btn.dataset.payMethod;
           autoSaveCurrentNote();
           renderDebtEditor();
