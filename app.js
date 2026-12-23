@@ -12,8 +12,18 @@
       appId: "1:54798761949:web:d4e0a27e8c475b9242c034"
     };
 
-    const ALLOWED_EMAIL = "okuszulkaidi@gmail.com";
+    const OWNER_EMAIL = "okuszulkaidi@gmail.com";
     const FIREBASE_DB_URL = firebaseConfig.databaseURL;
+    function isOwner() {
+      return !!(currentUser && (currentUser.email || '').toLowerCase() === OWNER_EMAIL && currentUser.emailVerified);
+    }
+    function canUploadImage() {
+      return isOwner();
+    }
+    function getNotesBasePath() {
+      if (!currentUser) return 'notes';
+      return isOwner() ? 'notes' : `users/${currentUser.uid}/notes`;
+    }
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -153,15 +163,12 @@
     onAuthStateChanged(auth, async (user) => {
       $('authLoading').classList.add('hidden');
       if (user) {
-        if ((user.email || '').toLowerCase() !== ALLOWED_EMAIL || !user.emailVerified) {
-          await signOut(auth);
-          $('authError').textContent = `Akses ditolak untuk ${user.email}. Gunakan akun resmi.`;
-          $('authError').classList.remove('hidden');
-          $('googleLoginBtn').classList.remove('hidden');
-          return;
-        }
         currentUser = user;
         $('authError').classList.add('hidden');
+        // Tampilkan tombol upload gambar HANYA untuk email pemilik
+        const allowImg = canUploadImage();
+        if ($('fabImageBtn')) $('fabImageBtn').classList.toggle('hidden', !allowImg);
+        if ($('footerImageLabel')) $('footerImageLabel').classList.toggle('hidden', !allowImg);
         $('authScreen').classList.add('opacity-0', 'pointer-events-none');
         setTimeout(() => $('authScreen').classList.add('hidden'), 300);
 
@@ -197,6 +204,9 @@
     $('logoutBtn').onclick = async () => {
       if (!confirm('Keluar dari akun KeepNext?')) return;
       toggleDrawer(false);
+      try { localStorage.removeItem('keepnext_cache'); localStorage.removeItem('keepnext_pending'); } catch (_) {}
+      notes = [];
+      renderApp();
       await signOut(auth);
       showToast('Berhasil keluar');
     };
@@ -429,6 +439,7 @@ Total sisa: ${formatRupiah(remaining)}`;
 
     let storageWarned = false;
     async function processImageFile(file) {
+      if (!canUploadImage()) { showToast("Fitur upload gambar khusus pemilik"); return null; }
       try {
         const base = (file.name || '').replace(/\.[^.]+$/, '') || `gambar-${Date.now()}`;
         const name = `${base}.jpg`;
@@ -523,7 +534,7 @@ Total sisa: ${formatRupiah(remaining)}`;
     }
 
     async function putNote(note) {
-      const res = await fetch(await dbUrl(`notes/${note.id}`), {
+      const res = await fetch(await dbUrl(`${getNotesBasePath()}/${note.id}`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(note)
@@ -534,11 +545,11 @@ Total sisa: ${formatRupiah(remaining)}`;
     async function pushNote(payload, baseUpdatedAt, force = false) {
       try {
         if (!force && baseUpdatedAt) {
-          const r = await fetch(await dbUrl(`notes/${payload.id}/updatedAt`));
+          const r = await fetch(await dbUrl(`${getNotesBasePath()}/${payload.id}/updatedAt`));
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const remoteTs = await r.json();
           if (typeof remoteTs === 'number' && remoteTs > baseUpdatedAt) {
-            const rr = await fetch(await dbUrl(`notes/${payload.id}`));
+            const rr = await fetch(await dbUrl(`${getNotesBasePath()}/${payload.id}`));
             if (!rr.ok) throw new Error('HTTP ' + rr.status);
             const remoteNote = await rr.json();
             const copy = {
@@ -578,7 +589,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         const item = pending[id];
         try {
           if (item.op === 'del') {
-            const res = await fetch(await dbUrl(`notes/${id}`), { method: 'DELETE' });
+            const res = await fetch(await dbUrl(`${getNotesBasePath()}/${id}`), { method: 'DELETE' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             clearPending(id);
             cleanupStoragePaths(item.paths || []);
@@ -598,7 +609,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       fetching = true;
       try {
         await flushPending();
-        const res = await fetch(await dbUrl('notes'));
+        const res = await fetch(await dbUrl(getNotesBasePath()));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const byId = new Map((data ? Object.entries(data) : []).map(([id, val]) => [id, { id, ...val }]));
@@ -666,7 +677,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       saveCacheSafe(notes);
       renderApp();
       try {
-        const res = await fetch(await dbUrl(`notes/${id}`), { method: 'DELETE' });
+        const res = await fetch(await dbUrl(`${getNotesBasePath()}/${id}`), { method: 'DELETE' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         clearPending(id);
         cleanupStoragePaths(paths);
@@ -2180,6 +2191,7 @@ Total sisa: ${formatRupiah(remaining)}`;
     };
 
     $('imageUploadInput').onchange = async (e) => {
+      if (!canUploadImage()) { e.target.value = ""; return showToast("Fitur upload gambar khusus pemilik"); }
       const files = [...e.target.files];
       if (!files.length) return;
       showToast(`Memproses ${files.length} gambar...`);
@@ -2195,6 +2207,7 @@ Total sisa: ${formatRupiah(remaining)}`;
 
     window.addEventListener('paste', async (e) => {
       if ($('noteModal').classList.contains('hidden') || draftNote?.isLocked) return;
+      if (!canUploadImage()) return;
       const items = [...(e.clipboardData?.items || [])];
       for (const item of items) {
         if (item.type.startsWith('image/')) {

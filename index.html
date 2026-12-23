@@ -151,7 +151,7 @@
         <span>Masuk dengan Google</span>
       </button>
       <p id="authError" class="hidden mt-4 text-xs font-medium text-rose-500 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-xl"></p>
-      <p class="mt-6 text-[11px] text-slate-400">Akses terkunci untuk akun terdaftar.</p>
+      <p class="mt-6 text-[11px] text-slate-400">Login dengan akun Google untuk mulai mencatat.</p>
     </div>
   </div>
 
@@ -264,7 +264,7 @@
   <!-- FLOATING ACTION BUTTON (+) SPEED-DIAL -->
   <div class="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
     <div id="fabMenu" class="hidden flex-col items-end gap-2.5 mb-1">
-      <button id="fabImageBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
+      <button id="fabImageBtn" type="button" class="hidden flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
         <span>Gambar</span>
         <span class="w-8 h-8 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-sm">
           <i data-lucide="image" class="w-4 h-4"></i>
@@ -490,7 +490,7 @@
       <!-- Footer 1 Baris Ala Google Keep (naik tepat di atas keyboard) -->
       <div id="modalFooterBar" class="relative px-3 py-2.5 border-t border-black/5 dark:border-white/5 flex items-center justify-between gap-2 bg-black/[0.02] dark:bg-white/[0.02]">
         <div class="flex items-center gap-2">
-          <label class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center cursor-pointer transition active:scale-95" title="Tambah Gambar (Bisa Banyak)">
+          <label id="footerImageLabel" class="hidden w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center cursor-pointer transition active:scale-95" title="Tambah Gambar (Bisa Banyak)">
             <i data-lucide="image-plus" class="w-5 h-5"></i>
             <input id="imageUploadInput" type="file" accept="image/*" multiple class="hidden" />
           </label>
