@@ -1005,7 +1005,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         const { total, remaining, pct, isPaid, unpaidCount } = getDebtStats(note);
         return `
           <div class="space-y-1.5 text-xs">
-            <div class="font-extrabold text-sm ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+            <div class="font-extrabold text-sm ${isPaid ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-900 dark:text-indigo-200'}">
               ${isPaid ? 'Lunas ' + formatRupiah(total) : 'Sisa ' + formatRupiah(remaining)}
             </div>
             <div class="flex items-center gap-2">
@@ -1050,7 +1050,7 @@ Total sisa: ${formatRupiah(remaining)}`;
           const checked = /^\[x\]|^-\s*\[x\]/i.test(l.trim());
           const clean = l.replace(/^(-\s*)?\[[ xX]\]\s*|^-\s*/i, '');
           html += `<div class="flex items-start gap-2.5 py-0.5" data-chk-note="${note.id}" data-chk-line="${lineIdx}">
-            <button type="button" class="mt-0.5 w-4 h-4 rounded-md border flex-shrink-0 flex items-center justify-center transition ${checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-400 hover:border-indigo-500'}">${checked ? '<span class="text-[10px] font-bold">✓</span>' : ''}</button>
+            <span class="mt-0.5 w-4 h-4 rounded-md border flex-shrink-0 flex items-center justify-center transition ${checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-400 hover:border-indigo-500'}">${checked ? '<span class="text-[10px] font-bold">✓</span>' : ''}</span>
             <span class="leading-snug ${checked ? 'line-through opacity-55' : ''}">${escapeHtml(clean)}</span>
           </div>`;
         });
@@ -1064,7 +1064,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         .replace(/\*(.*?)\*/g, '<em>$1</em>')
         .replace(/(https?:\/\/[^\s<]+)/g, '<span class="underline text-indigo-600 dark:text-indigo-400 break-all">$1</span>')
         .replace(/\n/g, '<br/>');
-      return `<div class="text-xs sm:text-sm leading-relaxed opacity-90 line-clamp-8 break-words">${html}</div>`;
+      return `<div class="text-xs sm:text-sm leading-relaxed opacity-90 line-clamp-5 break-words">${html}</div>`;
     }
 
     function renderFilterBar() {
@@ -1098,21 +1098,17 @@ Total sisa: ${formatRupiah(remaining)}`;
     function createNoteCardElement(note) {
       const c = getColorClasses(note.color);
       const el = document.createElement('div');
-      el.className = `masonry-item card-hover rounded-2xl border p-3.5 cursor-pointer relative group flex flex-col gap-2.5 ${c.light} ${c.dark}`;
+      el.className = `masonry-item card-hover rounded-2xl border p-3.5 cursor-pointer relative group flex flex-col gap-2.5 ${c.light} ${c.dark} ${!note.color || note.color === 'default' ? '!border-transparent shadow-md shadow-indigo-900/5' : ''}`;
 
       let imagesHtml = '';
       const imgs = note.images || [];
-      if (imgs.length > 0) {
+      if (imgs.length > 0 && !note.isLocked) {
         const gridCols = imgs.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
         imagesHtml = `<div class="grid ${gridCols} gap-1.5 rounded-xl overflow-hidden">` +
-          imgs.slice(0, 6).map((img, i) => `
-            <div class="relative aspect-square bg-black/5 dark:bg-white/5 rounded-lg overflow-hidden group/img">
-              <img src="${escapeHtml(img.url)}" data-lightbox-note="${note.id}" data-lightbox-idx="${i}"
-                class="w-full h-full object-cover hover:scale-105 transition duration-200" />
-              <button data-dl-note="${note.id}" data-dl-idx="${i}" title="Download gambar ini"
-                class="absolute bottom-1.5 right-1.5 p-1.5 rounded-full bg-black/65 hover:bg-indigo-600 text-white backdrop-blur shadow transition">
-                <i data-lucide="download" class="w-3 h-3"></i>
-              </button>
+          imgs.slice(0, 4).map((img, i) => `
+            <div class="relative aspect-square bg-black/5 dark:bg-white/5 rounded-lg overflow-hidden">
+              <img src="${escapeHtml(img.url)}" class="w-full h-full object-cover" />
+              ${i === 3 && imgs.length > 4 ? `<span class="absolute inset-0 flex items-center justify-center bg-black/55 text-white text-lg font-bold">+${imgs.length - 4}</span>` : ''}
             </div>
           `).join('') +
         `</div>`;
@@ -1121,8 +1117,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       const actionButtons = currentNav === 'trash'
         ? `<button data-restore="${note.id}" class="p-1.5 rounded-full hover:bg-emerald-500/15 text-emerald-600" title="Pulihkan"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i></button>
            <button data-delperm="${note.id}" class="p-1.5 rounded-full hover:bg-rose-500/15 text-rose-600" title="Hapus Permanen"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>`
-        : `<button data-pin="${note.id}" class="p-1.5 rounded-full ${note.isPinned ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400' : 'bg-black/5 dark:bg-white/10 hover:bg-indigo-100 hover:text-indigo-600'} transition" title="${note.isPinned ? 'Lepas Pin' : 'Pasang Pin'}"><i data-lucide="pin" class="w-3.5 h-3.5 ${note.isPinned ? 'fill-current' : ''}"></i></button>
-           <button data-copy="${note.id}" class="p-1.5 rounded-full bg-black/5 hover:bg-indigo-600 hover:text-white dark:bg-white/10 transition" title="Salin teks"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>`;
+        : note.isLocked ? '' : `<button data-copy="${note.id}" class="p-1.5 rounded-full bg-black/5 hover:bg-indigo-600 hover:text-white dark:bg-white/10 transition" title="Salin teks"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>`;
 
       el.innerHTML = `
         <div class="flex items-start justify-between gap-2">
@@ -1133,10 +1128,10 @@ Total sisa: ${formatRupiah(remaining)}`;
           </div>
         </div>
         ${imagesHtml}
-        ${formatCardContent(note)}
+        ${note.isLocked ? '<p class="text-xs italic opacity-55">Isi disembunyikan. Ketuk untuk membuka.</p>' : formatCardContent(note)}
         ${(note.tags || []).length > 0 ? `
           <div class="flex flex-wrap gap-1 pt-0.5">
-            ${(note.tags || []).slice(0, 3).map(t => `<button type="button" data-tag-filter="${escapeHtml(t)}" class="px-2 py-0.5 rounded-full border text-[10px] font-semibold leading-none transition active:scale-95 ${getTagColorClass(t)}">#${escapeHtml(t)}</button>`).join('')}
+            ${(note.tags || []).slice(0, 3).map(t => `<span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold leading-none ${getTagColorClass(t)}">#${escapeHtml(t)}</span>`).join('')}
             ${(note.tags || []).length > 3 ? `<span class="px-1.5 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[10px] font-semibold leading-none opacity-70">+${(note.tags || []).length - 3}</span>` : ''}
           </div>
         ` : ''}
@@ -1146,45 +1141,13 @@ Total sisa: ${formatRupiah(remaining)}`;
         </div>
       `;
 
-      el.querySelectorAll('[data-chk-note]').forEach(row => row.onclick = (e) => {
-        e.stopPropagation();
-        if (note.isLocked) return showToast('Catatan terkunci');
-        const lineIdx = Number(row.dataset.chkLine);
-        const lines = (note.content || '').split('\n');
-        const line = lines[lineIdx] || '';
-        const isChecked = /^\[x\]|^-\s*\[x\]/i.test(line.trim());
-        const clean = line.replace(/^(-\s*)?\[[ xX]\]\s*|^-\s*/i, '');
-        lines[lineIdx] = isChecked ? `- [ ] ${clean}` : `- [x] ${clean}`;
-        saveNoteToFirebase({ ...note, content: lines.join('\n') }, { skipHistory: true });
-      });
-
-      el.querySelectorAll('[data-tag-filter]').forEach(b => b.onclick = (e) => {
-        e.stopPropagation();
-        activeFilter = `tag:${b.dataset.tagFilter}`;
-        renderApp();
-      });
-
-      el.querySelectorAll('[data-pin]').forEach(b => b.onclick = (e) => {
-        e.stopPropagation();
-        saveNoteToFirebase({ ...note, isPinned: !note.isPinned }, { skipHistory: true });
-        showToast(!note.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
-      });
-
       el.querySelectorAll('[data-copy]').forEach(b => b.onclick = (e) => {
         e.stopPropagation();
-        handleSmartCopy(note.content || note.title);
-      });
-
-      el.querySelectorAll('[data-dl-note]').forEach(b => b.onclick = (e) => {
-        e.stopPropagation();
-        const img = note.images[Number(b.dataset.dlIdx)];
-        if (img) downloadDataUrl(img.url, img.name);
-      });
-
-      el.querySelectorAll('[data-lightbox-note]').forEach(imgEl => imgEl.onclick = (e) => {
-        e.stopPropagation();
-        const img = note.images[Number(imgEl.dataset.lightboxIdx)];
-        if (img) openLightbox(img.url, img.name);
+        if (note.type === 'debt') {
+          copyTextSafe(buildDebtWaMessage(note)).then(ok => showToast(ok ? 'Rekap WA tersalin!' : 'Gagal menyalin'));
+        } else {
+          handleSmartCopy(note.content || note.title);
+        }
       });
 
       el.querySelectorAll('[data-restore]').forEach(b => b.onclick = (e) => {
@@ -2304,6 +2267,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       if (!sheet) return;
       $('cardActionTitle').textContent = note.title || (note.type === 'debt' ? 'Catatan Hutang' : 'Catatan');
       $('sheetPinLabel').textContent = note.isPinned ? 'Lepas Pin' : 'Pasang Pin';
+      $('sheetCopyBtn').classList.toggle('hidden', !!note.isLocked);
       $('sheetArchiveLabel').textContent = note.isArchived ? 'Keluarkan dari Arsip' : 'Arsip';
       sheet.classList.remove('hidden');
       sheet.classList.add('flex');
@@ -2346,6 +2310,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         if (!actionSheetNote) return;
         const n = actionSheetNote;
         closeCardActionSheet();
+        if (n.isLocked && !confirm('Catatan ini terkunci. Tetap hapus?')) return;
         changeWithUndo(n, { isTrashed: true, isPinned: false }, 'Catatan dihapus');
       };
     }
