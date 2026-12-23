@@ -1537,20 +1537,23 @@ Total sisa: ${formatRupiah(remaining)}`;
         const paymentsHtml = st.payments.length === 0
           ? `<p class="text-[11px] opacity-45 italic">Belum ada riwayat bayar.</p>`
           : st.payments.map((p, pi) => {
-              const tags = [['cash', 'Cash'], ['transfer', 'Transfer']].map(([val, label]) => {
-                if (locked) return p.method === val ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">${label}</span>` : '';
-                return `<button type="button" data-pay-method="${val}" data-pay-idx="${pi}" data-pay-entry="${escapeHtml(entry.id)}" aria-pressed="${p.method === val}" class="px-2.5 py-1 rounded-full border text-[10px] font-bold ${p.method === val ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-black/15 dark:border-white/20 opacity-70'}">${label}</button>`;
-              }).join('');
+              const method = p.method;
+              const tags = method
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white flex-shrink-0">${method === 'cash' ? 'Cash' : 'Transfer'}</span>`
+                : [['cash', 'Cash'], ['transfer', 'Transfer']].map(([val, label]) =>
+                    `<button type="button" data-pay-method="${val}" data-pay-idx="${pi}" data-pay-entry="${escapeHtml(entry.id)}" class="px-2.5 py-0.5 rounded-full border border-black/15 dark:border-white/20 opacity-70 hover:opacity-100 text-[10px] font-bold flex-shrink-0">${label}</button>`
+                  ).join('');
+
               return `
-              <div class="px-2.5 py-1.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] space-y-1">
-                <div class="flex items-center justify-between gap-2 text-[11px]">
-                  <div class="min-w-0 flex items-center gap-1.5">
-                    <span class="font-bold text-emerald-600 dark:text-emerald-400">${formatRupiah(p.amount)}</span>
-                    <span class="opacity-50 text-[10px]">· ${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
-                  </div>
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.04]">
+                <div class="min-w-0 flex items-center gap-1.5 text-[11px]">
+                  <span class="font-bold text-emerald-600 dark:text-emerald-400 truncate">${formatRupiah(p.amount)}</span>
+                  <span class="opacity-50 text-[10px] flex-shrink-0">· ${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-shrink-0">
+                  ${tags}
                   ${!locked ? `<button type="button" data-debt-rm-pay="${escapeHtml(entry.id)}" data-pay-idx="${pi}" class="p-1 rounded text-slate-400 hover:text-rose-500" title="Hapus pembayaran"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
                 </div>
-                <div class="flex items-center gap-1.5">${tags}</div>
               </div>`;
             }).join('');
 
@@ -1662,8 +1665,8 @@ Total sisa: ${formatRupiah(remaining)}`;
         btn.onclick = () => {
           const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.payEntry);
           const pay = entry?.payments[Number(btn.dataset.payIdx)];
-          if (!pay) return;
-          pay.method = pay.method === btn.dataset.payMethod ? '' : btn.dataset.payMethod;
+          if (!pay || pay.method) return; // Permanen setelah dipilih
+          pay.method = btn.dataset.payMethod;
           autoSaveCurrentNote();
           renderDebtEditor();
         };
