@@ -214,6 +214,8 @@
           name: e.name || '',
           amount: Math.max(0, Number(e.amount) || 0),
           note: e.note || '',
+          phone: e.phone || '',
+          due: e.due || '',
           payments: Array.isArray(e.payments) ? e.payments : []
         }));
       }
@@ -238,6 +240,15 @@
       const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
       const isPaid = total > 0 && remaining === 0;
       return { total, paid, remaining, pct, isPaid, payments };
+    }
+
+    const todayKey = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+    const isLate = e => !!e.due && e.due < todayKey() && !getDebtEntryStats(e).isPaid;
+    const dueLabel = d => new Date(d + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    function waUrl(entry) {
+      let n = (entry.phone || '').replace(/\D/g, '');
+      if (n.startsWith('0')) n = '62' + n.slice(1); else if (n.startsWith('8')) n = '62' + n;
+      return `https://wa.me/${n}?text=${encodeURIComponent(buildDebtEntryWaMessage(entry))}`;
     }
 
     function getDebtStats(note) {
@@ -1015,7 +1026,7 @@ Total sisa: ${formatRupiah(remaining)}`;
               <span class="text-[10px] font-semibold opacity-60">${pct}%</span>
             </div>
             <div class="text-[10px] font-semibold opacity-65">
-              ${isPaid ? 'Semua lunas ✓' : `${unpaidCount} belum lunas`}
+              ${isPaid ? 'Semua lunas ✓' : `${unpaidCount} belum lunas`}${normalizeDebtEntries(note).some(isLate) ? ` · <span class="text-rose-600">${normalizeDebtEntries(note).filter(isLate).length} telat</span>` : ''}
             </div>
           </div>
         `;
@@ -1171,7 +1182,7 @@ Total sisa: ${formatRupiah(remaining)}`;
 
       el.onclick = () => {
         if (lpTriggered) { lpTriggered = false; return; }
-        if (currentNav !== 'trash') openNoteModal(note);
+        if (currentNav !== 'trash') withPin(note, () => openNoteModal(note));
       };
       return el;
     }
@@ -1500,7 +1511,7 @@ Total sisa: ${formatRupiah(remaining)}`;
 
       const listEl = $('debtEntriesList');
       listEl.className = detail || !filtered.length ? '' : 'rounded-2xl bg-white dark:bg-white/5 px-3 shadow-sm divide-y divide-black/5 dark:divide-white/10';
-      if (!detail) filtered.sort((x, y) => getDebtEntryStats(x).isPaid - getDebtEntryStats(y).isPaid);
+      if (!detail) filtered.sort((x, y) => getDebtEntryStats(x).isPaid - getDebtEntryStats(y).isPaid || isLate(y) - isLate(x) || (x.due || '9999').localeCompare(y.due || '9999'));
       if (filtered.length === 0) {
         listEl.innerHTML = `<p class="text-[11px] opacity-50 italic py-4 text-center">${draftNote.debtEntries.length === 0 ? 'Belum ada orang. Tekan "+ Tambah Orang".' : 'Tidak ada nama yang cocok.'}</p>`;
         if (window.lucide) lucide.createIcons();
@@ -1517,29 +1528,40 @@ Total sisa: ${formatRupiah(remaining)}`;
           <button type="button" data-debt-toggle="${escapeHtml(entry.id)}" class="w-full min-h-[44px] flex items-center gap-2 text-left">
             <span class="font-bold text-sm truncate max-w-[40%]">${escapeHtml(entry.name || 'Nama baru')}</span>
             <span class="flex-1 min-w-0 truncate text-xs opacity-60">${escapeHtml(entry.note || '')}</span>
+            ${isLate(entry) ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold flex-shrink-0">Telat</span>' : ''}
             <span class="text-sm font-bold flex-shrink-0 ${st.isPaid ? 'text-emerald-700 dark:text-emerald-400' : ''}">${st.isPaid ? 'Lunas ✓' : formatRupiah(st.remaining)}</span>
           </button>`;
         }
         const isNew = entry.id === newDebtId;
 
         const paymentsHtml = st.payments.length === 0
-          ? `<p class="text-[10px] opacity-45 italic">Belum ada riwayat bayar.</p>`
-          : st.payments.map((p, pi) => `
-              <div class="flex items-center justify-between gap-2 px-2 py-1 rounded bg-black/[0.03] dark:bg-white/[0.04] text-[11px]">
-                <div class="min-w-0 flex items-center gap-1.5">
-                  <span class="font-bold text-emerald-600 dark:text-emerald-400">${formatRupiah(p.amount)}</span>
-                  <span class="opacity-50 text-[10px]">· ${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
+          ? `<p class="text-[11px] opacity-45 italic">Belum ada riwayat bayar.</p>`
+          : st.payments.map((p, pi) => {
+              const tags = [['cash', 'Cash'], ['transfer', 'Transfer']].map(([val, label]) => {
+                if (locked) return p.method === val ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">${label}</span>` : '';
+                return `<button type="button" data-pay-method="${val}" data-pay-idx="${pi}" data-pay-entry="${escapeHtml(entry.id)}" aria-pressed="${p.method === val}" class="px-2.5 py-1 rounded-full border text-[10px] font-bold ${p.method === val ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-black/15 dark:border-white/20 opacity-70'}">${label}</button>`;
+              }).join('');
+              return `
+              <div class="px-2.5 py-1.5 rounded-lg bg-black/[0.03] dark:bg-white/[0.04] space-y-1">
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                  <div class="min-w-0 flex items-center gap-1.5">
+                    <span class="font-bold text-emerald-600 dark:text-emerald-400">${formatRupiah(p.amount)}</span>
+                    <span class="opacity-50 text-[10px]">· ${new Date(p.ts || Date.now()).toLocaleDateString('id-ID', { day:'numeric', month:'short' })}</span>
+                  </div>
+                  ${!locked ? `<button type="button" data-debt-rm-pay="${escapeHtml(entry.id)}" data-pay-idx="${pi}" class="p-1 rounded text-slate-400 hover:text-rose-500" title="Hapus pembayaran"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
                 </div>
-                ${!locked ? `<button type="button" data-debt-rm-pay="${escapeHtml(entry.id)}" data-pay-idx="${pi}" class="p-0.5 rounded text-slate-400 hover:text-rose-500" title="Hapus pembayaran"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
-              </div>
-            `).join('');
+                <div class="flex items-center gap-1.5">${tags}</div>
+              </div>`;
+            }).join('');
 
         const box = 'w-full px-3 py-2.5 text-sm rounded-xl bg-white dark:bg-black/30 border border-black/10 dark:border-white/10 outline-none focus:ring-2 focus:ring-indigo-500';
         const ib = 'w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-xl bg-black/5 dark:bg-white/10 text-indigo-800 dark:text-indigo-200';
         const fields = `
             <label class="block text-xs opacity-80">Nama<input type="text" data-debt-name="${escapeHtml(entry.id)}" value="${escapeHtml(entry.name || '')}" class="${box}" /></label>
             <label class="block text-xs opacity-80">Barang / keterangan<input type="text" data-debt-note="${escapeHtml(entry.id)}" value="${escapeHtml(entry.note || '')}" class="${box}" /></label>
-            <label class="block text-xs opacity-80">Total hutang (Rp)<input type="number" inputmode="numeric" min="0" data-debt-amount="${escapeHtml(entry.id)}" value="${entry.amount || ''}" class="${box}" /></label>`;
+            <label class="block text-xs opacity-80">Total hutang (Rp)<input type="number" inputmode="numeric" min="0" data-debt-amount="${escapeHtml(entry.id)}" value="${entry.amount || ''}" class="${box}" /></label>
+            <label class="block text-xs opacity-80">Nomor WA<input type="tel" inputmode="tel" data-debt-phone="${escapeHtml(entry.id)}" value="${escapeHtml(entry.phone || '')}" placeholder="08..." class="${box}" /></label>
+            <label class="block text-xs opacity-80">Jatuh tempo<input type="date" data-debt-due="${escapeHtml(entry.id)}" value="${escapeHtml(entry.due || '')}" class="${box}" /></label>`;
 
         if (isNew) return `
           <div class="space-y-3">
@@ -1568,12 +1590,14 @@ Total sisa: ${formatRupiah(remaining)}`;
               <p class="text-xs opacity-70">${escapeHtml(entry.note || 'Hutang')}</p>
               <p class="text-3xl font-extrabold text-indigo-900 dark:text-indigo-200">${st.isPaid ? 'Lunas ✓' : formatRupiah(st.remaining)}</p>
               <p class="text-xs opacity-70">${st.isPaid ? 'total' : 'sisa dari'} ${formatRupiah(st.total)}</p>
+              ${entry.due && !st.isPaid ? `<p class="text-xs font-bold ${isLate(entry) ? 'text-rose-700 dark:text-rose-300' : 'opacity-70'}">${isLate(entry) ? 'Telat · ' : ''}Jatuh tempo ${dueLabel(entry.due)}</p>` : ''}
             </div>
             ${!locked ? `
               <div class="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-black/30 border border-black/10 dark:border-white/10">
                 <input type="number" inputmode="numeric" min="1" data-debt-pay-inp="${escapeHtml(entry.id)}" value="${escapeHtml(pendingVal)}" placeholder="Nominal bayar..." class="flex-1 min-w-0 bg-transparent text-sm font-bold outline-none" />
                 <button type="button" data-debt-pay-btn="${escapeHtml(entry.id)}" class="px-3 py-2 rounded-lg text-xs font-bold flex-shrink-0 ${payBtnClass(pendingVal)}">✓ Catat</button>
               </div>` : ''}
+            <h3 class="pt-1 text-sm font-bold">Riwayat Pembayaran</h3>
             <div class="space-y-1">${paymentsHtml}</div>
           </div>`;
       }).join('');
@@ -1612,6 +1636,13 @@ Total sisa: ${formatRupiah(remaining)}`;
         };
       });
 
+      ['phone', 'due'].forEach(key => listEl.querySelectorAll(`[data-debt-${key}]`).forEach(inp => {
+        inp.oninput = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === inp.getAttribute(`data-debt-${key}`));
+          if (entry) entry[key] = inp.value;
+        };
+      }));
+
       listEl.querySelectorAll('[data-debt-pay-inp]').forEach(inp => {
         inp.oninput = () => {
           pendingDebtInputs[inp.dataset.debtPayInp] = inp.value;
@@ -1627,6 +1658,17 @@ Total sisa: ${formatRupiah(remaining)}`;
         btn.onclick = () => payNow(btn.dataset.debtPayBtn);
       });
 
+      listEl.querySelectorAll('[data-pay-method]').forEach(btn => {
+        btn.onclick = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.payEntry);
+          const pay = entry?.payments[Number(btn.dataset.payIdx)];
+          if (!pay) return;
+          pay.method = pay.method === btn.dataset.payMethod ? '' : btn.dataset.payMethod;
+          autoSaveCurrentNote();
+          renderDebtEditor();
+        };
+      });
+
       listEl.querySelectorAll('[data-debt-rm-pay]').forEach(btn => {
         btn.onclick = () => {
           const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.debtRmPay);
@@ -1640,7 +1682,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       listEl.querySelectorAll('[data-debt-wa]').forEach(btn => {
         btn.onclick = () => {
           const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.debtWa);
-          if (entry) window.open('https://wa.me/?text=' + encodeURIComponent(buildDebtEntryWaMessage(entry)), '_blank');
+          if (entry) window.open(waUrl(entry), '_blank');
         };
       });
       listEl.querySelectorAll('[data-debt-edit]').forEach(btn => {
@@ -1701,7 +1743,36 @@ Total sisa: ${formatRupiah(remaining)}`;
       }, 30);
     };
 
+    async function hashPin(id, pin) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id + ':' + pin));
+      return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    function closePin() { $('pinModal').classList.add('hidden'); $('pinModal').classList.remove('flex'); }
+    function askPin(title, onPin) {
+      $('pinTitle').textContent = title;
+      $('pinInput').value = '';
+      $('pinModal').classList.remove('hidden');
+      $('pinModal').classList.add('flex');
+      $('pinInput').focus();
+      $('pinCancel').onclick = closePin;
+      $('pinOk').onclick = () => {
+        const pin = $('pinInput').value;
+        if (!/^\d{4,8}$/.test(pin)) return showToast('PIN 4–8 angka');
+        closePin();
+        onPin(pin);
+      };
+      $('pinInput').onkeydown = e => { if (e.key === 'Enter') $('pinOk').onclick(); };
+    }
+    function withPin(note, next) {
+      if (!note.isLocked || !note.pinHash) return next();
+      askPin('Masukkan PIN', async pin => {
+        if (await hashPin(note.id, pin) === note.pinHash) next();
+        else showToast('PIN salah');
+      });
+    }
+
     function openNoteModal(note = null) {
+      if (!history.state?.kn) history.pushState({ kn: 1 }, '');
       editingNoteId = note && note.id ? note.id : null;
       draftNote = note ? JSON.parse(JSON.stringify(note)) : {
         title: '', content: '', color: 'default', tags: [], images: [],
@@ -1848,7 +1919,22 @@ Total sisa: ${formatRupiah(remaining)}`;
       }
       $('noteModal').classList.add('hidden');
       $('noteModal').classList.remove('flex');
+      if (history.state?.kn) { ignorePop = true; history.back(); }
     }
+
+    let ignorePop = false;
+    const shown = id => !$(id).classList.contains('hidden');
+    window.addEventListener('popstate', () => {
+      if (ignorePop) { ignorePop = false; return; }
+      if (!shown('noteModal')) return;
+      if (shown('pinModal')) closePin();
+      else if (shown('lightbox')) closeLightbox();
+      else if (shown('pendingPayModal')) $('pendingPayModal').click();
+      else if (draftNote?.type === 'debt' && debtEditMode) { debtEditMode = false; autoSaveCurrentNote(); renderDebtEditor(); }
+      else if (draftNote?.type === 'debt' && expandedDebtId) leaveDebtDetail();
+      else closeNoteModal();
+      if (shown('noteModal') && !history.state?.kn) history.pushState({ kn: 1 }, '');
+    });
 
     let fabOpen = false;
     function toggleFabMenu(force) {
@@ -1903,6 +1989,15 @@ Total sisa: ${formatRupiah(remaining)}`;
     };
     $('modalLockBtn').onclick = () => {
       if (!draftNote.isLocked && hasPendingPay()) return askPendingPay(() => $('modalLockBtn').onclick());
+      if (!editingNoteId) return showToast('Tutup dan simpan dulu, baru kunci');
+      if (!draftNote.isLocked) return askPin('Buat PIN', async pin => {
+        draftNote.pinHash = await hashPin(editingNoteId, pin);
+        applyLockToggle();
+      });
+      draftNote.pinHash = null;
+      applyLockToggle();
+    };
+    function applyLockToggle() {
       draftNote.isLocked = !draftNote.isLocked;
       applyLockUI();
       if (isChecklistVisualMode) renderChecklistEditor();
@@ -2334,8 +2429,10 @@ Total sisa: ${formatRupiah(remaining)}`;
         if (!actionSheetNote) return;
         const n = actionSheetNote;
         closeCardActionSheet();
-        if (n.isLocked && !confirm('Catatan ini terkunci. Tetap hapus?')) return;
-        changeWithUndo(n, { isTrashed: true, isPinned: false }, 'Catatan dihapus');
+        withPin(n, () => {
+          if (n.isLocked && !n.pinHash && !confirm('Catatan ini terkunci. Tetap hapus?')) return;
+          changeWithUndo(n, { isTrashed: true, isPinned: false }, 'Catatan dihapus');
+        });
       };
     }
     $('sheetArchiveBtn').onclick = () => {

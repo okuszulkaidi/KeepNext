@@ -623,6 +623,17 @@
     </div>
   </div>
 
+  <div id="pinModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/60 p-4">
+    <div class="w-full max-w-xs bg-white dark:bg-oledCard rounded-2xl shadow-2xl p-4 space-y-3">
+      <p id="pinTitle" class="text-sm font-bold">PIN</p>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4–8 angka" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-center text-lg tracking-widest outline-none" />
+      <div class="flex gap-2">
+        <button id="pinCancel" type="button" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Batal</button>
+        <button id="pinOk" type="button" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">OK</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="./app.js"></script>
 
   <!-- POPUP TAG KECIL & CEPAT SAAT SAVE -->
