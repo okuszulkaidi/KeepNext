@@ -396,22 +396,13 @@
 
         <!-- Interactive Debt (Buku Hutang Multi-Orang - Minimalis) -->
         <div id="debtEditorContainer" class="hidden space-y-2">
-          <!-- Kop Hutang Minimalis (2 baris tipis) -->
-          <div id="debtSummaryCard" class="px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/20 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span id="debtRemainingText" class="text-sm sm:text-base font-extrabold text-rose-600 dark:text-rose-400 leading-none">Sisa Rp 0</span>
-              <span id="debtStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white flex-shrink-0 leading-none">0 belum lunas</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <div class="flex-1 h-1 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-                <div id="debtProgressBar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
-              </div>
-              <span id="debtPaidSummary" class="text-[10px] font-medium opacity-70 flex-shrink-0 leading-none">0% • Rp 0 / Rp 0</span>
-            </div>
+          <div id="debtSummaryCard" class="sticky top-0 z-10 flex items-center gap-2 pl-4 pr-1.5 py-1.5 rounded-2xl bg-indigo-100 dark:bg-indigo-950">
+            <span id="debtStatusBadge" class="text-xs opacity-70 flex-shrink-0">0 orang · sisa</span>
+            <span id="debtRemainingText" class="flex-1 text-right text-lg font-extrabold text-indigo-900 dark:text-indigo-200">Rp 0</span>
+            <button id="debtSearchBtn" type="button" aria-label="Cari nama" class="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-xl bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300"><i data-lucide="search" class="w-4 h-4"></i></button>
           </div>
 
-          <!-- Search & Filter Nama (1 baris ramping) -->
-          <div class="flex items-center gap-1.5">
+          <div id="debtSearchRow" class="hidden items-center gap-1.5">
             <div class="relative flex-1 min-w-0">
               <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 opacity-40 pointer-events-none"></i>
               <input id="debtSearchInput" type="text" placeholder="Cari..."
