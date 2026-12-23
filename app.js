@@ -68,6 +68,41 @@
     $('updateReloadBtn').onclick = () => location.reload();
     $('updateDismissBtn').onclick = () => $('updateBanner').classList.add('hidden');
 
+    // ---------- Tombol Install PWA Manual (Drawer) ----------
+    let deferredInstallPrompt = null;
+    const installPwaBtn = $('installPwaBtn');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (installPwaBtn && !isStandalone) installPwaBtn.classList.remove('hidden');
+    });
+
+    if (installPwaBtn) {
+      installPwaBtn.onclick = async () => {
+        if (!deferredInstallPrompt) {
+          showToast('Buka menu browser → Tambahkan ke layar utama');
+          return;
+        }
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          showToast('Aplikasi sedang di-install...');
+        }
+        deferredInstallPrompt = null;
+        installPwaBtn.classList.add('hidden');
+        toggleDrawer(false);
+      };
+    }
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      if (installPwaBtn) installPwaBtn.classList.add('hidden');
+      showToast('KeepNext berhasil di-install!');
+    });
+
+
     async function getAuthToken() {
       if (!currentUser) return null;
       try {
@@ -2289,7 +2324,6 @@ Total sisa: ${formatRupiah(remaining)}`;
       e.target.value = '';
     };
 
-    $('forceSyncBtn').onclick = () => { fetchNotesFromFirebase(); toggleDrawer(false); showToast('Sinkronisasi selesai'); };
     $('emptyTrashBtn').onclick = () => {
       if (!confirm('Kosongkan semua catatan di Sampah secara permanen?')) return;
       notes.filter(n => n.isTrashed).forEach(n => deleteNotePermanentFirebase(n.id));
