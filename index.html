@@ -371,9 +371,6 @@
           <button id="modalFocusBtn" class="hidden sm:inline-flex p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Mode Fokus Layar Penuh">
             <i data-lucide="maximize-2" class="w-4 h-4"></i>
           </button>
-          <button id="modalArchiveBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Arsipkan">
-            <i data-lucide="archive" class="w-4 h-4"></i>
-          </button>
           <button id="modalDuplicateBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Duplikat catatan">
             <i data-lucide="copy-plus" class="w-4 h-4"></i>
           </button>
@@ -614,6 +611,22 @@
     <span id="toastMsg">Tersalin!</span>
   </div>
 
+  <div id="undoBar" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[80] hidden items-center gap-4 whitespace-nowrap bg-slate-900 text-white dark:bg-white dark:text-slate-900 pl-4 pr-2 py-2 rounded-full text-sm font-medium shadow-xl">
+    <span id="undoMsg"></span>
+    <button id="undoBtn" type="button" class="px-3 py-1 rounded-full font-bold text-amber-400 dark:text-indigo-600">Urungkan</button>
+  </div>
+
+  <div id="pendingPayModal" class="fixed inset-0 z-[78] hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-xs bg-white dark:bg-oledCard rounded-2xl shadow-2xl p-4 space-y-3">
+      <p class="text-sm font-bold">Pembayaran belum dicatat</p>
+      <p id="pendingPayText" class="text-sm opacity-70 whitespace-pre-line"></p>
+      <div class="flex gap-2">
+        <button id="pendingPayDrop" type="button" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Buang</button>
+        <button id="pendingPaySave" type="button" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">✓ Catat</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="./app.js"></script>
 
   <!-- POPUP TAG KECIL & CEPAT SAAT SAVE -->
@@ -657,6 +670,9 @@
       </button>
       <button id="sheetCopyBtn" type="button" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-sm font-semibold transition">
         <i data-lucide="copy" class="w-4 h-4 text-slate-500"></i> Copy Isi Catatan
+      </button>
+      <button id="sheetArchiveBtn" type="button" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 text-sm font-semibold transition">
+        <i data-lucide="archive" class="w-4 h-4 text-slate-500"></i> <span id="sheetArchiveLabel">Arsip</span>
       </button>
       <button id="sheetDeleteBtn" type="button" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 text-sm font-semibold transition">
         <i data-lucide="trash-2" class="w-4 h-4"></i> Hapus Catatan

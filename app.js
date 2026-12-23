@@ -166,6 +166,24 @@
       showToast('Berhasil keluar');
     };
 
+    let undoTimer;
+    function changeWithUndo(note, changes, msg) {
+      const before = Object.fromEntries(Object.keys(changes).map(k => [k, !!note[k]]));
+      saveNoteToFirebase({ ...note, ...changes }, { skipHistory: true });
+      const bar = $('undoBar');
+      const hide = () => { bar.classList.add('hidden'); bar.classList.remove('flex'); clearTimeout(undoTimer); };
+      clearTimeout(undoTimer);
+      $('undoMsg').textContent = msg;
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+      $('undoBtn').onclick = () => {
+        hide();
+        const latest = notes.find(n => n.id === note.id);
+        if (latest) saveNoteToFirebase({ ...latest, ...before }, { skipHistory: true });
+      };
+      undoTimer = setTimeout(hide, 5000);
+    }
+
     let toastTimer;
     function showToast(msg) {
       $('toastMsg').textContent = msg;
@@ -1410,23 +1428,41 @@ Total sisa: ${formatRupiah(remaining)}`;
     let debtSearchTerm = '';
     let pendingDebtInputs = {}; // { entryId: '100000' }
 
-    function commitPendingDebtPayments() {
-      if (!draftNote || draftNote.type !== 'debt') return;
-      const entries = draftNote.debtEntries || [];
+    function commitPendingDebtPayments(onlyId) {
+      if (!draftNote || draftNote.type !== 'debt') return 0;
       let committed = 0;
-      Object.entries(pendingDebtInputs).forEach(([id, raw]) => {
-        const amt = Number(raw) || 0;
-        if (amt > 0) {
-          const entry = entries.find(e => e.id === id);
-          if (entry) {
-            entry.payments = Array.isArray(entry.payments) ? entry.payments : [];
-            entry.payments.push({ amount: amt, note: '', ts: Date.now() });
-            committed++;
-          }
+      Object.keys(pendingDebtInputs).forEach(id => {
+        if (onlyId && id !== onlyId) return;
+        const amt = Number(pendingDebtInputs[id]) || 0;
+        const entry = (draftNote.debtEntries || []).find(e => e.id === id);
+        if (amt > 0 && entry) {
+          entry.payments = Array.isArray(entry.payments) ? entry.payments : [];
+          entry.payments.push({ amount: amt, note: '', ts: Date.now() });
+          delete pendingDebtInputs[id];
+          committed++;
         }
       });
-      pendingDebtInputs = {};
       return committed;
+    }
+
+    const payBtnClass = v => Number(v) > 0 ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-400 dark:bg-slate-700';
+
+    function hasPendingPay() {
+      return draftNote?.type === 'debt' && Object.values(pendingDebtInputs).some(v => Number(v) > 0);
+    }
+
+    function askPendingPay(next) {
+      const modal = $('pendingPayModal');
+      $('pendingPayText').textContent = Object.entries(pendingDebtInputs)
+        .filter(([, v]) => Number(v) > 0)
+        .map(([id, v]) => `${draftNote.debtEntries.find(e => e.id === id)?.name || 'Tanpa nama'}: ${formatRupiah(v)}`)
+        .join('\n');
+      const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      modal.onclick = e => { if (e.target === modal) close(); };
+      $('pendingPaySave').onclick = () => { commitPendingDebtPayments(); close(); renderDebtEditor(); next(); };
+      $('pendingPayDrop').onclick = () => { pendingDebtInputs = {}; close(); renderDebtEditor(); next(); };
     }
 
     function updateDebtSummaryUI() {
@@ -1450,6 +1486,13 @@ Total sisa: ${formatRupiah(remaining)}`;
       if (barEl) barEl.style.width = `${pct}%`;
       const paidEl = $('debtPaidSummary');
       if (paidEl) paidEl.textContent = `${pct}% • ${formatRupiah(paid)} / ${formatRupiah(total)}`;
+    }
+
+    function payNow(id) {
+      if (!commitPendingDebtPayments(id)) return showToast('Isi nominal bayar dulu');
+      autoSaveCurrentNote();
+      renderDebtEditor();
+      showToast('Pembayaran dicatat');
     }
 
     function renderDebtEditor() {
@@ -1567,6 +1610,7 @@ Total sisa: ${formatRupiah(remaining)}`;
                   <span class="text-[11px] font-semibold opacity-50 flex-shrink-0">Rp</span>
                   <input type="number" inputmode="numeric" min="1" data-debt-pay-inp="${escapeHtml(entry.id)}" value="${escapeHtml(pendingVal)}" placeholder="Nominal bayar baru..."
                     class="flex-1 min-w-0 bg-transparent text-xs font-bold outline-none" />
+                  <button type="button" data-debt-pay-btn="${escapeHtml(entry.id)}" class="px-2.5 py-1 rounded-md text-[11px] font-bold flex-shrink-0 ${payBtnClass(pendingVal)}">✓ Catat</button>
                 </div>
               ` : ''}
 
@@ -1627,7 +1671,16 @@ Total sisa: ${formatRupiah(remaining)}`;
       listEl.querySelectorAll('[data-debt-pay-inp]').forEach(inp => {
         inp.oninput = () => {
           pendingDebtInputs[inp.dataset.debtPayInp] = inp.value;
+          const btn = inp.parentElement.querySelector('[data-debt-pay-btn]');
+          btn.className = `px-2.5 py-1 rounded-md text-[11px] font-bold flex-shrink-0 ${payBtnClass(inp.value)}`;
         };
+        inp.onkeydown = (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); payNow(inp.dataset.debtPayInp); }
+        };
+      });
+
+      listEl.querySelectorAll('[data-debt-pay-btn]').forEach(btn => {
+        btn.onclick = () => payNow(btn.dataset.debtPayBtn);
       });
 
       listEl.querySelectorAll('[data-debt-rm-pay]').forEach(btn => {
@@ -1635,6 +1688,7 @@ Total sisa: ${formatRupiah(remaining)}`;
           const entry = draftNote.debtEntries.find(e => e.id === btn.dataset.debtRmPay);
           if (!entry) return;
           entry.payments.splice(Number(btn.dataset.payIdx), 1);
+          autoSaveCurrentNote();
           renderDebtEditor();
         };
       });
@@ -1775,16 +1829,28 @@ Total sisa: ${formatRupiah(remaining)}`;
       autoResizeTextarea();
     });
 
+    function saveDraftAndSync(noteObj, opts) {
+      if (!draftNote.id) draftNote.id = newNoteId();
+      const id = draftNote.id;
+      saveNoteToFirebase({ ...noteObj, id }, opts);
+      const saved = notes.find(n => n.id === id);
+      if (saved) {
+        draftNote.updatedAt = saved.updatedAt;
+        draftNote.createdAt = saved.createdAt;
+        draftNote.history = saved.history;
+        editingNoteId = id;
+      }
+    }
+
     function autoSaveCurrentNote() {
       if (!draftNote || draftNote.isLocked || draftNote.isTrashed) return false;
       const title = ($('noteTitle').value || '').trim();
       if (draftNote.type === 'debt') {
-        commitPendingDebtPayments();
         const debtEntries = (draftNote.debtEntries || []).filter(e => (e.name || '').trim() || (Number(e.amount) || 0) > 0 || (e.payments || []).length > 0);
         const hasDebt = debtEntries.length > 0 || (draftNote.images || []).length > 0;
         if (!title && !hasDebt) return false;
         if (title === 'Catatan Hutang' && !hasDebt && !editingNoteId) return false;
-        saveNoteToFirebase({
+        saveDraftAndSync({
           ...draftNote,
           title: title || 'Catatan Hutang',
           content: '',
@@ -1812,6 +1878,7 @@ Total sisa: ${formatRupiah(remaining)}`;
 
     function closeNoteModal(skipAutoSave = false) {
       if (!skipAutoSave) {
+        if (hasPendingPay()) return askPendingPay(() => closeNoteModal());
         autoSaveCurrentNote();
       }
       $('noteModal').classList.add('hidden');
@@ -1855,44 +1922,40 @@ Total sisa: ${formatRupiah(remaining)}`;
     };
     $('fabSmartVarBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = true; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('noteContent').focus(), 120); };
     $('fabImageBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('imageUploadInput').click(), 120); };
-    $('closeModalBtn').onclick = closeNoteModal;
+    $('closeModalBtn').onclick = () => closeNoteModal();
     $('noteModal').onclick = (e) => { if (e.target === $('noteModal')) closeNoteModal(); };
 
     $('modalPinBtn').onclick = () => {
       draftNote.isPinned = !draftNote.isPinned;
       applyLockUI();
       if (editingNoteId) {
-        const _c = $('noteContent').value.trim();
-        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) }, { skipHistory: true });
+        const isDebt = draftNote.type === 'debt';
+        const _c = isDebt ? '' : $('noteContent').value.trim();
+        const _t = $('noteTitle').value.trim() || (isDebt ? 'Catatan Hutang' : '');
+        saveDraftAndSync({ ...draftNote, title: _t, content: _c, type: isDebt ? 'debt' : autoDetectType(_c) }, { skipHistory: true });
       }
       showToast(draftNote.isPinned ? 'Catatan dipasang Pin' : 'Pin dilepas');
     };
     $('modalLockBtn').onclick = () => {
+      if (!draftNote.isLocked && hasPendingPay()) return askPendingPay(() => $('modalLockBtn').onclick());
       draftNote.isLocked = !draftNote.isLocked;
       applyLockUI();
       if (isChecklistVisualMode) renderChecklistEditor();
       if (editingNoteId) {
-        const _c = $('noteContent').value.trim();
-        saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value.trim(), content: _c, type: autoDetectType(_c) }, { skipHistory: true });
+        const isDebt = draftNote.type === 'debt';
+        const _c = isDebt ? '' : $('noteContent').value.trim();
+        const _t = $('noteTitle').value.trim() || (isDebt ? 'Catatan Hutang' : '');
+        saveDraftAndSync({ ...draftNote, title: _t, content: _c, type: isDebt ? 'debt' : autoDetectType(_c) }, { skipHistory: true });
       }
       showToast(draftNote.isLocked ? 'Catatan dikunci' : 'Kunci dibuka');
     };
-    $('modalArchiveBtn').onclick = () => {
-      draftNote.isArchived = !draftNote.isArchived;
-      const _c = $('noteContent').value;
-      saveNoteToFirebase({ ...draftNote, title: $('noteTitle').value, content: _c, type: autoDetectType(_c) }, { skipHistory: true });
-      closeNoteModal(true);
-      showToast(draftNote.isArchived ? 'Dipindah ke Arsip' : 'Dikembalikan ke Catatan');
-    };
     $('modalDeleteBtn').onclick = () => {
       if (!editingNoteId) return closeNoteModal();
-      saveNoteToFirebase({ ...draftNote, isTrashed: true, isPinned: false }, { skipHistory: true });
+      changeWithUndo(draftNote, { isTrashed: true, isPinned: false }, 'Catatan dihapus');
       closeNoteModal(true);
-      showToast('Dipindah ke Sampah');
     };
     $('modalCopyBtn').onclick = () => {
       if (draftNote?.type === 'debt') {
-        commitPendingDebtPayments();
         const tempNote = {
           ...draftNote,
           title: $('noteTitle').value.trim(),
@@ -2263,6 +2326,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       if (!sheet) return;
       $('cardActionTitle').textContent = note.title || (note.type === 'debt' ? 'Catatan Hutang' : 'Catatan');
       $('sheetPinLabel').textContent = note.isPinned ? 'Lepas Pin' : 'Pasang Pin';
+      $('sheetArchiveLabel').textContent = note.isArchived ? 'Keluarkan dari Arsip' : 'Arsip';
       sheet.classList.remove('hidden');
       sheet.classList.add('flex');
       if (window.lucide) lucide.createIcons();
@@ -2304,10 +2368,15 @@ Total sisa: ${formatRupiah(remaining)}`;
         if (!actionSheetNote) return;
         const n = actionSheetNote;
         closeCardActionSheet();
-        saveNoteToFirebase({ ...n, isTrashed: true, isPinned: false }, { skipHistory: true });
-        showToast('Dipindah ke Sampah');
+        changeWithUndo(n, { isTrashed: true, isPinned: false }, 'Catatan dihapus');
       };
     }
+    $('sheetArchiveBtn').onclick = () => {
+      if (!actionSheetNote) return;
+      const n = actionSheetNote;
+      closeCardActionSheet();
+      changeWithUndo(n, { isArchived: !n.isArchived }, n.isArchived ? 'Dikeluarkan dari Arsip' : 'Diarsipkan');
+    };
 
     // ---------- Undo / Redo Stack untuk Editor ----------
     let undoStack = [];
