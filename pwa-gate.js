@@ -1,4 +1,5 @@
 (function () {
+  const DISMISS_KEY = 'keepnext_pwa_gate_dismissed';
   let deferredInstallPrompt = null;
 
   function isStandalone() {
@@ -16,29 +17,44 @@
     return /iphone|ipad|ipod/i.test(navigator.userAgent || '') && !window.MSStream;
   }
 
+  function hideGate(remember = false) {
+    const gate = document.getElementById('pwaGateScreen');
+    if (gate) {
+      gate.classList.add('hidden');
+      gate.classList.remove('flex');
+      gate.style.pointerEvents = 'none';
+    }
+    document.body.style.overflow = '';
+    if (remember) {
+      try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch (_) {}
+    }
+  }
+
   function updateGate() {
     const gate = document.getElementById('pwaGateScreen');
-    const installBtn = document.getElementById('installPwaBtn');
     const hint = document.getElementById('pwaGateHint');
     if (!gate) return;
 
-    const standalone = isStandalone();
-    gate.classList.toggle('hidden', standalone);
-    gate.classList.toggle('flex', !standalone);
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem(DISMISS_KEY) === '1'; } catch (_) {}
 
-    if (installBtn) {
-      installBtn.classList.toggle('hidden', standalone || !deferredInstallPrompt);
+    if (isStandalone() || dismissed) {
+      hideGate(false);
+      return;
     }
 
-    document.body.style.overflow = standalone ? '' : 'hidden';
+    gate.classList.remove('hidden');
+    gate.classList.add('flex');
+    gate.style.pointerEvents = 'auto';
+    document.body.style.overflow = 'hidden';
 
-    if (!standalone && hint) {
+    if (hint) {
       if (isInAppBrowser()) {
         hint.classList.remove('hidden');
         hint.innerHTML = 'Kamu membuka link dari dalam aplikasi (seperti WhatsApp). Tekan <b>⋮ (pojok kanan atas) → Buka di Chrome</b> (Android) atau <b>ikon Safari</b> (iPhone) agar tombol Install muncul.';
       } else if (isIOS()) {
         hint.classList.remove('hidden');
-        hint.innerHTML = 'Di iPhone/iPad: tekan ikon <b>Share (kotak dengan panah ke atas)</b> di Safari → pilih <b>Add to Home Screen</b>.';
+        hint.innerHTML = 'Di iPhone/iPad: tekan ikon <b>Share</b> di Safari → pilih <b>Add to Home Screen</b>.';
       }
     }
 
@@ -49,59 +65,34 @@
     const hint = document.getElementById('pwaGateHint');
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
-      const { outcome } = await deferredInstallPrompt.userChoice;
+      await deferredInstallPrompt.userChoice;
       deferredInstallPrompt = null;
-      if (outcome === 'accepted') {
-        const installBtn = document.getElementById('installPwaBtn');
-        if (installBtn) installBtn.classList.add('hidden');
-      }
+      hideGate(true);
       return;
     }
-
     if (hint) {
       hint.classList.remove('hidden');
-      if (isInAppBrowser()) {
-        hint.innerHTML = 'Buka di luar WhatsApp dulu: tekan <b>⋮ (pojok kanan atas) → Buka di Chrome</b>.';
-      } else if (isIOS()) {
-        hint.innerHTML = 'Di iPhone/iPad: tekan <b>Share → Add to Home Screen</b>.';
-      } else {
-        hint.innerHTML = 'Buka menu browser (<b>⋮</b>) → pilih <b>Tambahkan ke layar utama / Install app</b>.';
-      }
+      hint.innerHTML = isInAppBrowser()
+        ? 'Buka di luar WhatsApp dulu: tekan <b>⋮ → Buka di Chrome</b>.'
+        : 'Tekan menu browser (<b>⋮</b>) → <b>Tambahkan ke layar utama / Install app</b>.';
     }
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
-    const hint = document.getElementById('pwaGateHint');
-    if (hint && !isInAppBrowser()) hint.classList.add('hidden');
     updateGate();
   });
 
-  window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    const gate = document.getElementById('pwaGateScreen');
-    const installBtn = document.getElementById('installPwaBtn');
-    if (gate) {
-      gate.classList.add('hidden');
-      gate.classList.remove('flex');
-    }
-    if (installBtn) installBtn.classList.add('hidden');
-    document.body.style.overflow = '';
-  });
+  window.addEventListener('appinstalled', () => hideGate(true));
 
   document.addEventListener('DOMContentLoaded', () => {
-    updateGate();
-
     const gateBtn = document.getElementById('pwaGateInstallBtn');
-    const installBtn = document.getElementById('installPwaBtn');
-
+    const closeBtn = document.getElementById('pwaGateCloseBtn');
     if (gateBtn) gateBtn.addEventListener('click', triggerInstall);
-    if (installBtn) installBtn.addEventListener('click', triggerInstall);
+    if (closeBtn) closeBtn.addEventListener('click', () => hideGate(true));
+    updateGate();
   });
 
-  // Jalankan pengecekan awal segera jika script dimuat di akhir body
-  if (document.readyState !== 'loading') {
-    updateGate();
-  }
+  if (document.readyState !== 'loading') updateGate();
 })();
