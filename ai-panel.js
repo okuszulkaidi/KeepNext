@@ -1,5 +1,16 @@
 // ai-panel.js — Modul AI KeepNext (Speed-Dial Guided Analysis - Simple 1-Box)
 
+const cleanAi = (t = '') =>
+  t.split('```')
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part.replace(/\*\*([^*
+]+)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '')
+    )
+    .join('```')
+    .trim();
+
 export const GUIDED_AI_TOPICS = {
   keputusan: {
     id: 'keputusan',
@@ -9,14 +20,16 @@ export const GUIDED_AI_TOPICS = {
     chips: [],
     systemPrompt: `Kamu adalah pengambil keputusan yang objektif dan tajam.
 DILARANG bilang "semua tergantung kamu" atau "ada plus minusnya".
-Wajib pilih 1 opsi paling logis. Jawab singkat dan tegas dalam 3 poin:
+Wajib pilih 1 opsi paling logis. Jawab dalam teks polos TANPA tanda ** atau #.
+Jawab singkat dan tegas dalam 3 poin:
 1. Rekomendasi Utama: (Tunjuk pilihan terbaik + 1 kalimat alasan logis)
 2. Titik Rawan: (Apa yang mungkin salah hitung/terlalu ditakuti)
 3. Langkah Uji Coba: (1–3 langkah kecil low-risk minggu ini sebelum komit 100%)
 Jika ada info krusial yang kurang, tambahkan 1 baris pertanyaan singkat di paling bawah.`,
     actions: [
-      { id: 'save_note', label: 'Simpan Keputusan', titlePrefix: '[Keputusan]' },
-      { id: 'make_checklist', label: 'Buat Checklist Uji Coba' }
+      { id: 'save_note', label: 'Simpan Jadi Catatan' },
+      { id: 'copy', label: 'Salin' },
+      { id: 'make_checklist', label: 'Buat Checklist' }
     ]
   },
 
@@ -28,13 +41,15 @@ Jika ada info krusial yang kurang, tambahkan 1 baris pertanyaan singkat di palin
     chips: [],
     systemPrompt: `Kamu adalah penyaring logika, bukan motivator.
 DILARANG pakai kalimat klise seperti "tetap semangat" atau "tarik napas dalam-dalam".
+Jawab dalam teks polos TANPA tanda ** atau #.
 Jawab singkat dan membumi dalam 3 poin:
 1. Fakta vs Drama: (1 kalimat bedain fakta nyata vs ketakutan di kepala)
 2. Buang dari Kepala: (Hal di luar kontrol yang harus berhenti dipikirin)
 3. 1 Tindakan Fisik: (1 aksi nyata yang bisa selesai dalam 10–15 menit ke depan)`,
     actions: [
-      { id: 'make_checklist', label: 'Jadikan Checklist 10 Menit' },
-      { id: 'copy', label: 'Salin' }
+      { id: 'save_note', label: 'Simpan Jadi Catatan' },
+      { id: 'copy', label: 'Salin' },
+      { id: 'make_checklist', label: 'Buat Checklist' }
     ]
   },
 
@@ -46,13 +61,15 @@ Jawab singkat dan membumi dalam 3 poin:
     chips: [],
     systemPrompt: `Kamu adalah kritikus jujur dan mentor bisnis praktis.
 DILARANG memuji ide di awal. Langsung cari celah kegagalan.
+Jawab dalam teks polos TANPA tanda ** atau #.
 Jawab singkat dalam 3 poin:
 1. Celah Terbesar: (1–2 alasan paling realistis kenapa ini bisa gagal)
 2. Validasi Cepat: (Langkah tes 1–3 hari tanpa keluar banyak uang/tenaga)
 3. Perbaikan Inti: (1 ubahan kecil biar ide ini jauh lebih kuat)`,
     actions: [
-      { id: 'save_note', label: 'Simpan Jadi Catatan Ide', titlePrefix: '[Ide]' },
-      { id: 'make_checklist', label: 'Buat Checklist Validasi' }
+      { id: 'save_note', label: 'Simpan Jadi Catatan' },
+      { id: 'copy', label: 'Salin' },
+      { id: 'make_checklist', label: 'Buat Checklist' }
     ]
   },
 
@@ -64,13 +81,15 @@ Jawab singkat dalam 3 poin:
     chips: [],
     systemPrompt: `Kamu adalah pelatih performa no-BS.
 Jangan cuma mengulang jawaban user. Cari akar masalahnya.
+Jawab dalam teks polos TANPA tanda ** atau #.
 Jawab singkat dalam 3 poin:
 1. Pola Masalah: (Akar penyebab kenapa hari ini meleset)
 2. Satu Perbaikan Sistem: (1 aturan kecil untuk besok biar nggak keulang)
 3. Fokus Besok: (1–2 prioritas utama yang wajib kelar sebelum jam makan siang)`,
     actions: [
-      { id: 'make_checklist', label: 'Buat Checklist Besok' },
-      { id: 'save_note', label: 'Simpan Arsip Evaluasi', titlePrefix: '[Evaluasi]' }
+      { id: 'save_note', label: 'Simpan Jadi Catatan' },
+      { id: 'copy', label: 'Salin' },
+      { id: 'make_checklist', label: 'Buat Checklist' }
     ]
   },
 
@@ -82,11 +101,12 @@ Jawab singkat dalam 3 poin:
     chips: [],
     systemPrompt: `Kamu adalah penasihat keuangan realistis tanpa teori klise.
 Langsung kasih vonis di awal: BELI SEKARANG, TUNDA 7 HARI, atau SKIP.
+Jawab dalam teks polos TANPA tanda ** atau #.
 Lanjutkan singkat dalam 2 poin:
 1. Alasan Hitungan: (Dampak nyata ke kondisi uang user sekarang)
 2. Alternatif / Syarat Beli: (Kapan waktu yang aman atau opsi lebih hemat)`,
     actions: [
-      { id: 'save_note', label: 'Simpan Pengingat Tunda', titlePrefix: '[Tunda Beli]' },
+      { id: 'save_note', label: 'Simpan Jadi Catatan' },
       { id: 'copy', label: 'Salin' }
     ]
   },
@@ -97,10 +117,11 @@ Lanjutkan singkat dalam 2 poin:
     subtitle: 'Nagih, nolak, atau negosiasi',
     placeholder: 'Contoh: Nagih hutang ke teman dekat, minta balikin minggu ini karena butuh...',
     chips: ['Sopan', 'Tegas', 'Santai'],
-    systemPrompt: `Buatkan HANYA teks pesan siap kirim (copy-paste ke WhatsApp) tanpa penjelasan panjang di awal/akhir.
+    systemPrompt: `Buatkan HANYA teks pesan siap kirim (copy-paste ke WhatsApp) tanpa penjelasan panjang di awal/akhir dan TANPA tanda ** atau #.
 Sertakan tepat 1 versi terbaik yang tidak bertele-tele, tidak terlihat lemah, tapi tetap enak dibaca lawan bicara.`,
     actions: [
-      { id: 'copy_clean', label: 'Salin Teks Siap Kirim' },
+      { id: 'save_note', label: 'Simpan Jadi Catatan' },
+      { id: 'copy', label: 'Salin' },
       { id: 'rewrite_shorter', label: 'Bikin Lebih Singkat' },
       { id: 'rewrite_firmer', label: 'Bikin Lebih Tegas' }
     ]
@@ -150,7 +171,8 @@ export async function callGroq(systemPrompt, userPrompt) {
   }
 
   const data = await res.json();
-  const out = (data.choices?.[0]?.message?.content || '').trim();
+  const raw = (data.choices?.[0]?.message?.content || '').trim();
+  const out = cleanAi(raw);
   if (!out) throw new Error('AI tidak mengembalikan jawaban.');
   return out;
 }
@@ -259,9 +281,7 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
       if (!rawText) return showToast('Tulis ceritanya dulu singkat');
 
       const userPrompt = selectedChip
-        ? `Nada/gaya yang diinginkan: ${selectedChip}
-
-${rawText}`
+        ? `Nada/gaya yang diinginkan: ${selectedChip}\n\n${rawText}`
         : rawText;
 
       const btn = $('guidedSubmitBtn');
@@ -313,13 +333,13 @@ ${rawText}`
     }
 
     if (action.id === 'save_note') {
-      const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+      // Judul & tag dikosongkan supaya fitur autoMeta otomatis di app.js yang buatkan saat catatan ditutup
       closeGuided();
       openNoteModal({
-        title: `${action.titlePrefix} ${topic.title} (${today})`,
+        title: '',
         content: lastResult,
         color: 'default',
-        tags: ['AI'],
+        tags: [],
         images: [],
         isPinned: false,
         isLocked: false,
@@ -341,10 +361,10 @@ ${rawText}`
         .join('\n');
       closeGuided();
       openNoteModal({
-        title: `Aksi: ${topic.title}`,
+        title: '',
         content: lines || '- [ ] ',
         color: 'default',
-        tags: ['AI'],
+        tags: [],
         images: [],
         isPinned: false,
         isLocked: false,
@@ -363,7 +383,7 @@ ${rawText}`
       try {
         showToast('Menulis ulang...');
         lastResult = await callGroq(
-          `Tulis ulang pesan berikut agar ${mode}. Berikan teks pesannya saja.`,
+          `Tulis ulang pesan berikut agar ${mode}. Berikan teks pesannya saja tanpa tanda ** atau #.`,
           lastResult
         );
         renderGuidedResult(topic, lastResult);
