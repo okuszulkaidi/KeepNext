@@ -1,98 +1,74 @@
 (function () {
-  const DISMISS_KEY = 'keepnext_pwa_gate_dismissed';
   let deferredInstallPrompt = null;
+  const $ = (id) => document.getElementById(id);
+  const ua = navigator.userAgent || '';
 
-  function isStandalone() {
-    return window.matchMedia('(display-mode: standalone)').matches
-      || window.navigator.standalone === true
-      || document.referrer.startsWith('android-app://');
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches
+    || window.navigator.standalone === true
+    || document.referrer.startsWith('android-app://');
+  const isAndroid = /Android/i.test(ua);
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  // "; wv)" = WebView Android (browser di dalam aplikasi)
+  const isInApp = /; wv\)|WhatsApp|FBAN|FBAV|Instagram|\bLine\/|TikTok|Snapchat|MicroMessenger/i.test(ua);
+
+  function showHint(html) {
+    const hint = $('pwaGateHint');
+    if (!hint) return;
+    hint.innerHTML = html;
+    hint.classList.remove('hidden');
   }
 
-  function isInAppBrowser() {
-    const ua = navigator.userAgent || navigator.vendor || window.opera || '';
-    return /WhatsApp|FBAN|FBAV|Instagram|Line|TikTok|Snapchat|MicroMessenger/i.test(ua);
-  }
-
-  function isIOS() {
-    return /iphone|ipad|ipod/i.test(navigator.userAgent || '') && !window.MSStream;
-  }
-
-  function hideGate(remember = false) {
-    const gate = document.getElementById('pwaGateScreen');
-    if (gate) {
-      gate.classList.add('hidden');
-      gate.classList.remove('flex');
-      gate.style.pointerEvents = 'none';
-    }
-    document.body.style.overflow = '';
-    if (remember) {
-      try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch (_) {}
-    }
+  function manualHint() {
+    if (isIOS) return 'Di iPhone/iPad: buka link ini di <b>Safari</b> → tekan <b>Share</b> → <b>Add to Home Screen</b>.';
+    if (isInApp) return 'Buka di Chrome dulu: tekan <b>⋮</b> → <b>Buka di Chrome</b>.';
+    return 'Di Chrome: tekan <b>⋮</b> (kanan atas) → <b>Tambahkan ke layar utama</b> / <b>Instal aplikasi</b>.<br><br>Kalau pernah diinstal, buka lewat ikon <b>KeepNext</b> di daftar aplikasi HP.';
   }
 
   function updateGate() {
-    const gate = document.getElementById('pwaGateScreen');
-    const hint = document.getElementById('pwaGateHint');
+    const gate = $('pwaGateScreen');
     if (!gate) return;
-
-    let dismissed = false;
-    try { dismissed = sessionStorage.getItem(DISMISS_KEY) === '1'; } catch (_) {}
-
-    if (isStandalone() || dismissed) {
-      hideGate(false);
-      return;
-    }
-
-    gate.classList.remove('hidden');
-    gate.classList.add('flex');
-    gate.style.pointerEvents = 'auto';
-    document.body.style.overflow = 'hidden';
-
-    if (hint) {
-      if (isInAppBrowser()) {
-        hint.classList.remove('hidden');
-        hint.innerHTML = 'Kamu membuka link dari dalam aplikasi (seperti WhatsApp). Tekan <b>⋮ (pojok kanan atas) → Buka di Chrome</b> (Android) atau <b>ikon Safari</b> (iPhone) agar tombol Install muncul.';
-      } else if (isIOS()) {
-        hint.classList.remove('hidden');
-        hint.innerHTML = 'Di iPhone/iPad: tekan ikon <b>Share</b> di Safari → pilih <b>Add to Home Screen</b>.';
-      }
-    }
-
+    const standalone = isStandalone();
+    gate.classList.toggle('hidden', standalone);
+    gate.classList.toggle('flex', !standalone);
+    document.body.style.overflow = standalone ? '' : 'hidden';
     if (window.lucide) lucide.createIcons();
   }
 
   async function triggerInstall() {
-    const hint = document.getElementById('pwaGateHint');
     if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
+      const p = deferredInstallPrompt;
       deferredInstallPrompt = null;
-      hideGate(true);
+      p.prompt();
+      const { outcome } = await p.userChoice;
+      if (outcome !== 'accepted') showHint(manualHint());
       return;
     }
-    if (hint) {
-      hint.classList.remove('hidden');
-      hint.innerHTML = isInAppBrowser()
-        ? 'Buka di luar WhatsApp dulu: tekan <b>⋮ → Buka di Chrome</b>.'
-        : 'Tekan menu browser (<b>⋮</b>) → <b>Tambahkan ke layar utama / Install app</b>.';
+    showHint(manualHint());
+    if (isInApp && isAndroid) {
+      // Coba lempar ke Chrome
+      location.href = 'intent://' + location.host + location.pathname +
+        '#Intent;scheme=https;package=com.android.chrome;end';
     }
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
+    $('pwaGateHint')?.classList.add('hidden');
     updateGate();
   });
 
-  window.addEventListener('appinstalled', () => hideGate(true));
-
-  document.addEventListener('DOMContentLoaded', () => {
-    const gateBtn = document.getElementById('pwaGateInstallBtn');
-    const closeBtn = document.getElementById('pwaGateCloseBtn');
-    if (gateBtn) gateBtn.addEventListener('click', triggerInstall);
-    if (closeBtn) closeBtn.addEventListener('click', () => hideGate(true));
-    updateGate();
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    showHint('Aplikasi terpasang. Buka lewat ikon <b>KeepNext</b> di HP.');
   });
 
-  if (document.readyState !== 'loading') updateGate();
+  // Script ada di akhir body, jadi elemen sudah tersedia: tidak perlu menunggu Firebase selesai dimuat
+  updateGate();
+  $('pwaGateInstallBtn')?.addEventListener('click', triggerInstall);
+
+  if (!isStandalone()) {
+    if (isInApp || isIOS) showHint(manualHint());
+    else setTimeout(() => { if (!deferredInstallPrompt) showHint(manualHint()); }, 3000);
+  }
 })();
