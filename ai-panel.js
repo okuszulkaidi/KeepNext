@@ -1,21 +1,19 @@
-// ai-panel.js — Modul AI KeepNext (Editor 2x2 + Speed-Dial Guided Analysis 6 Kotak)
+// ai-panel.js — Modul AI KeepNext (Speed-Dial Guided Analysis - Simple 1-Box)
 
 export const GUIDED_AI_TOPICS = {
   keputusan: {
     id: 'keputusan',
     title: 'Ambil Keputusan',
     subtitle: 'Bingung milih A atau B',
-    fields: [
-      { id: 'masalah', label: '1. Lagi bingung mutusin apa?', placeholder: 'Contoh: Lanjut kerja di sini atau pindah...' },
-      { id: 'opsi', label: '2. Pilihan yang ada sekarang apa aja?', placeholder: 'Contoh: A. Tetap (aman), B. Pindah (gaji naik)' },
-      { id: 'ragu', label: '3. Apa yang paling bikin ragu / takut?', placeholder: 'Contoh: Takut lingkungan barunya nggak cocok...' }
-    ],
+    placeholder: 'Ceritain singkat lagi bingung mutusin apa & pilihannya apa aja...',
+    chips: [],
     systemPrompt: `Kamu adalah pengambil keputusan yang objektif dan tajam.
 DILARANG bilang "semua tergantung kamu" atau "ada plus minusnya".
 Wajib pilih 1 opsi paling logis. Jawab singkat dan tegas dalam 3 poin:
-1. Rekomendasi Utama: (Tunjuk A atau B + 1 kalimat alasan logis)
+1. Rekomendasi Utama: (Tunjuk pilihan terbaik + 1 kalimat alasan logis)
 2. Titik Rawan: (Apa yang mungkin salah hitung/terlalu ditakuti)
-3. Langkah Uji Coba: (1–3 langkah kecil low-risk minggu ini sebelum komit 100%)`,
+3. Langkah Uji Coba: (1–3 langkah kecil low-risk minggu ini sebelum komit 100%)
+Jika ada info krusial yang kurang, tambahkan 1 baris pertanyaan singkat di paling bawah.`,
     actions: [
       { id: 'save_note', label: 'Simpan Keputusan', titlePrefix: '[Keputusan]' },
       { id: 'make_checklist', label: 'Buat Checklist Uji Coba' }
@@ -26,11 +24,8 @@ Wajib pilih 1 opsi paling logis. Jawab singkat dan tegas dalam 3 poin:
     id: 'legain',
     title: 'Lega-in Kepala',
     subtitle: 'Lagi overthinking / mumet',
-    fields: [
-      { id: 'gangguan', label: '1. Apa yang lagi bikin pikiran penuh / kesel?', placeholder: 'Tumpahin aja singkat...' },
-      { id: 'kontrol', label: '2. Bagian mana yang masih bisa lu kontrol?', placeholder: 'Contoh: Cara respon / jadwal kerja...' },
-      { id: 'maunya', label: '3. Kalau ini beres, pengennya kondisi jadi gimana?', placeholder: 'Contoh: Tenang, nggak dikejar deadline...' }
-    ],
+    placeholder: 'Tumpahin aja yang lagi bikin pikiran penuh atau kesel...',
+    chips: [],
     systemPrompt: `Kamu adalah penyaring logika, bukan motivator.
 DILARANG pakai kalimat klise seperti "tetap semangat" atau "tarik napas dalam-dalam".
 Jawab singkat dan membumi dalam 3 poin:
@@ -47,11 +42,8 @@ Jawab singkat dan membumi dalam 3 poin:
     id: 'ide',
     title: 'Bedah Ide',
     subtitle: 'Cek rencana masuk akal nggak',
-    fields: [
-      { id: 'ide', label: '1. Ide atau rencana apa yang lagi kepikiran?', placeholder: 'Contoh: Jualan snack box untuk kantor...' },
-      { id: 'tujuan', label: '2. Tujuannya buat apa / buat siapa?', placeholder: 'Contoh: Tambahan 1jt/bulan, target karyawan...' },
-      { id: 'kendala', label: '3. Kendala terbesar buat mulai sekarang apa?', placeholder: 'Contoh: Modal mepet, bingung cari pembeli...' }
-    ],
+    placeholder: 'Tulis ide/rencana kamu, buat apa, dan kendalanya...',
+    chips: [],
     systemPrompt: `Kamu adalah kritikus jujur dan mentor bisnis praktis.
 DILARANG memuji ide di awal. Langsung cari celah kegagalan.
 Jawab singkat dalam 3 poin:
@@ -68,11 +60,8 @@ Jawab singkat dalam 3 poin:
     id: 'evaluasi',
     title: 'Evaluasi Hari Ini',
     subtitle: 'Cek apa yang kelar & meleset',
-    fields: [
-      { id: 'berhasil', label: '1. Satu hal yang berhasil kelar hari ini?', placeholder: 'Contoh: Beresin laporan bulanan...' },
-      { id: 'meleset', label: '2. Apa yang bikin molor / gagal sesuai rencana?', placeholder: 'Contoh: Kebanyakan buka HP habis makan siang...' },
-      { id: 'besok', label: '3. Besok 1 hal paling penting yang wajib beres?', placeholder: 'Contoh: Kirim revisi ke klien...' }
-    ],
+    placeholder: 'Apa yang kelar hari ini, apa yang molor, dan target besok...',
+    chips: [],
     systemPrompt: `Kamu adalah pelatih performa no-BS.
 Jangan cuma mengulang jawaban user. Cari akar masalahnya.
 Jawab singkat dalam 3 poin:
@@ -89,11 +78,8 @@ Jawab singkat dalam 3 poin:
     id: 'duit',
     title: 'Cek Duit',
     subtitle: 'Beli sekarang atau tahan?',
-    fields: [
-      { id: 'barang', label: '1. Pengeluaran / barang apa yang lagi dipikirin?', placeholder: 'Contoh: Beli TWS baru...' },
-      { id: 'nominal', label: '2. Harganya berapa & kondisi duit sekarang?', placeholder: 'Contoh: Rp450rb, sisa gaji tinggal Rp1,5jt...' },
-      { id: 'urgensi', label: '3. Ini kebutuhan mendesak atau keinginan?', placeholder: 'Contoh: Pengen aja karena yang lama suaranya biasa...' }
-    ],
+    placeholder: 'Mau beli apa, harganya berapa, dan kondisi duit sekarang...',
+    chips: [],
     systemPrompt: `Kamu adalah penasihat keuangan realistis tanpa teori klise.
 Langsung kasih vonis di awal: BELI SEKARANG, TUNDA 7 HARI, atau SKIP.
 Lanjutkan singkat dalam 2 poin:
@@ -109,11 +95,8 @@ Lanjutkan singkat dalam 2 poin:
     id: 'chat',
     title: 'Balas Chat Sulit',
     subtitle: 'Nagih, nolak, atau negosiasi',
-    fields: [
-      { id: 'situasi', label: '1. Mau ngomong ke siapa & situasinya apa?', placeholder: 'Contoh: Nagih hutang ke teman dekat...' },
-      { id: 'pesan', label: '2. Pesan inti yang pengen disampein?', placeholder: 'Contoh: Minta dibalikin minggu ini karena butuh...' },
-      { id: 'nada', label: '3. Nada yang dimau?', placeholder: 'Contoh: Tegas / Santai / Sopan' }
-    ],
+    placeholder: 'Contoh: Nagih hutang ke teman dekat, minta balikin minggu ini karena butuh...',
+    chips: ['Sopan', 'Tegas', 'Santai'],
     systemPrompt: `Buatkan HANYA teks pesan siap kirim (copy-paste ke WhatsApp) tanpa penjelasan panjang di awal/akhir.
 Sertakan tepat 1 versi terbaik yang tidak bertele-tele, tidak terlihat lemah, tapi tetap enak dibaca lawan bicara.`,
     actions: [
@@ -125,14 +108,21 @@ Sertakan tepat 1 versi terbaik yang tidak bertele-tele, tidak terlihat lemah, ta
 };
 
 const GROQ_KEY_STORAGE = 'keepnext_groq_key';
+const AI_BIG_MODEL = 'openai/gpt-oss-120b';
 
 export function getGroqKey() {
-  return (localStorage.getItem(GROQ_KEY_STORAGE) || '').trim();
+  try {
+    const k = (localStorage.getItem(GROQ_KEY_STORAGE) || '').trim();
+    return k.startsWith('gsk_') ? k : '';
+  } catch {
+    return '';
+  }
 }
 
 export async function callGroq(systemPrompt, userPrompt) {
   const apiKey = getGroqKey();
   if (!apiKey) throw new Error('Kunci Groq belum diisi di menu samping.');
+
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -140,32 +130,35 @@ export async function callGroq(systemPrompt, userPrompt) {
       'Authorization': `Bearer ${apiKey}`
     },
     body: JSON.stringify({
-      model: 'llama-3.3-70b-versatile',
-      temperature: 0.4,
+      model: AI_BIG_MODEL,
+      reasoning_effort: 'medium',
+      max_completion_tokens: 2000,
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt }
       ]
     })
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+  if (!res.ok) {
+    let errDetail = `HTTP ${res.status}`;
+    try {
+      const errData = await res.json();
+      if (errData?.error?.message) errDetail = errData.error.message;
+    } catch (_) {}
+    throw new Error(errDetail);
+  }
+
   const data = await res.json();
-  return (data.choices?.[0]?.message?.content || '').trim();
+  const out = (data.choices?.[0]?.message?.content || '').trim();
+  if (!out) throw new Error('AI tidak mengembalikan jawaban.');
+  return out;
 }
 
 export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
-  // Simpan Kunci Groq dari Drawer
-  const keyInput = $('groqKeyInput');
-  const saveKeyBtn = $('saveGroqKeyBtn');
-  if (keyInput) keyInput.value = getGroqKey();
-  if (saveKeyBtn) {
-    saveKeyBtn.onclick = () => {
-      localStorage.setItem(GROQ_KEY_STORAGE, (keyInput.value || '').trim());
-      showToast('Kunci Groq disimpan');
-    };
-  }
+  // Tidak menimpa saveGroqKeyBtn.onclick milik app.js agar validasi gsk_ & placeholder tetap utuh.
 
-  // Modal Guided AI untuk Speed-Dial
+  // Modal Guided AI untuk Speed-Dial (+)
   if (!$('guidedAiModal')) {
     const modal = document.createElement('div');
     modal.id = 'guidedAiModal';
@@ -190,6 +183,7 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
   const gTitle = $('guidedTitle');
   const gBack = $('guidedBackBtn');
   let lastResult = '';
+  let selectedChip = '';
 
   const closeGuided = () => {
     gModal.classList.add('hidden');
@@ -219,17 +213,25 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
 
   function openGuidedForm(topicId) {
     const topic = GUIDED_AI_TOPICS[topicId];
+    selectedChip = '';
     gTitle.textContent = topic.title;
     gBack.classList.remove('hidden');
+
+    const chipsHtml = (topic.chips && topic.chips.length > 0)
+      ? `<div id="guidedChips" class="flex flex-wrap gap-2">
+          ${topic.chips.map(c => `
+            <button type="button" data-chip="${c}" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 transition active:scale-95">
+              ${c}
+            </button>
+          `).join('')}
+        </div>`
+      : '';
+
     gBody.innerHTML = `
       <form id="guidedForm" class="space-y-3">
-        ${topic.fields.map(f => `
-          <div class="space-y-1">
-            <label for="gf_${f.id}" class="block text-xs font-semibold opacity-80">${f.label}</label>
-            <textarea id="gf_${f.id}" rows="2" placeholder="${f.placeholder}"
-              class="w-full rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
-          </div>
-        `).join('')}
+        <textarea id="guidedInput" rows="4" placeholder="${topic.placeholder}"
+          class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3.5 py-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500 resize-none leading-relaxed"></textarea>
+        ${chipsHtml}
         <button id="guidedSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition active:scale-[0.98]">
           Analisis Sekarang
         </button>
@@ -237,12 +239,30 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
       <div id="guidedResultBox" class="hidden space-y-2.5 pt-3 border-t border-black/10 dark:border-white/10"></div>
     `;
 
+    // Toggle opsional chip
+    gBody.querySelectorAll('[data-chip]').forEach(btn => {
+      btn.onclick = () => {
+        const val = btn.dataset.chip;
+        selectedChip = selectedChip === val ? '' : val;
+        gBody.querySelectorAll('[data-chip]').forEach(b => {
+          const active = b.dataset.chip === selectedChip;
+          b.className = active
+            ? 'px-3 py-1.5 rounded-full text-xs font-semibold border border-indigo-600 bg-indigo-600 text-white transition active:scale-95'
+            : 'px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 transition active:scale-95';
+        });
+      };
+    });
+
     $('guidedForm').onsubmit = async (e) => {
       e.preventDefault();
-      const userPrompt = topic.fields.map(f => {
-        const val = $(`gf_${f.id}`).value.trim() || '-';
-        return `${f.label}\n${val}`;
-      }).join('\n\n');
+      const rawText = $('guidedInput').value.trim();
+      if (!rawText) return showToast('Tulis ceritanya dulu singkat');
+
+      const userPrompt = selectedChip
+        ? `Nada/gaya yang diinginkan: ${selectedChip}
+
+${rawText}`
+        : rawText;
 
       const btn = $('guidedSubmitBtn');
       btn.disabled = true;
@@ -257,6 +277,8 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
         btn.textContent = 'Analisis Ulang';
       }
     };
+
+    setTimeout(() => $('guidedInput')?.focus(), 80);
   }
 
   function renderGuidedResult(topic, text) {
