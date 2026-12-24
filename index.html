@@ -535,7 +535,8 @@
     <div id="aiTint" class="flex flex-col h-full rounded-t-3xl">
       <button id="aiSizeBtn" type="button" aria-label="Besarkan atau kecilkan" class="w-full pt-2 pb-1 flex justify-center"><span class="w-10 h-1.5 rounded-full bg-black/20 dark:bg-white/25"></span></button>
       <div class="flex items-center gap-2 px-4">
-        <h3 class="text-sm font-bold flex-1">AI</h3>
+        <button id="aiToolsBtn" type="button" class="hidden pr-1 text-base" aria-label="Kembali ke alat">←</button>
+        <h3 id="aiTitle" class="text-sm font-bold flex-1">Alat AI</h3>
         <button id="newChatBtn" type="button" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Chat baru</button>
         <button id="closeAiModal" type="button" class="px-2 text-base" aria-label="Tutup">✕</button>
       </div>
@@ -546,24 +547,27 @@
         <p id="aiStatus" class="text-xs opacity-70 mb-2"></p>
         <textarea id="aiResult" readonly rows="10" class="w-full p-3 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none"></textarea>
         <div class="flex flex-wrap gap-2 mt-2">
-          <button id="backToChatBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">← Chat</button>
+          <button id="backToChatBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">← Alat</button>
           <button id="aiApplyBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"></button>
           <button id="aiAppendBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">Tambah di bawah</button>
           <button id="aiCopyBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">Salin</button>
         </div>
       </div>
       </div>
-      <div class="px-3 pt-1 pb-2" style="padding-bottom:calc(0.5rem + env(safe-area-inset-bottom,0px))">
-        <div id="aiMenu" class="flex flex-wrap gap-1.5 mb-2">
-          <button type="button" data-ai="typo" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Typo</button>
-          <button type="button" data-ai="format" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Rapikan</button>
-          <button type="button" data-ai="todo" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Checklist</button>
-          <button type="button" data-ai="summary" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Rangkum</button>
-          <button type="button" data-ai="critic" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Kritik</button>
-          <button type="button" data-ai="quiz" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Kuis</button>
-          <button type="button" data-ai="idea" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Kembangkan</button>
-          <button type="button" data-ai="prompt" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Jadi prompt</button>
+      <div id="aiToolsBox" class="px-3 pt-2" style="padding-bottom:calc(0.75rem + env(safe-area-inset-bottom,0px))">
+        <div id="aiMenu" class="grid grid-cols-2 gap-2">
+            <button type="button" data-ai="typo" class="flex items-center gap-2 px-3 py-3 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold active:scale-95"><i data-lucide="spell-check" class="w-5 h-5 flex-shrink-0"></i>Typo</button>
+            <button type="button" data-ai="format" class="flex items-center gap-2 px-3 py-3 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold active:scale-95"><i data-lucide="align-left" class="w-5 h-5 flex-shrink-0"></i>Rapikan</button>
+            <button type="button" data-ai="translate" class="flex items-center gap-2 px-3 py-3 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold active:scale-95"><i data-lucide="languages" class="w-5 h-5 flex-shrink-0"></i>Terjemahkan</button>
+            <button type="button" data-ai="summary" class="flex items-center gap-2 px-3 py-3 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold active:scale-95"><i data-lucide="list" class="w-5 h-5 flex-shrink-0"></i>Rangkum</button>
+            <button type="button" data-ai="quiz" class="flex items-center gap-2 px-3 py-3 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold active:scale-95"><i data-lucide="help-circle" class="w-5 h-5 flex-shrink-0"></i>Kuis</button>
+            <button type="button" data-ai="idea" class="flex items-center gap-2 px-3 py-3 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold active:scale-95"><i data-lucide="lightbulb" class="w-5 h-5 flex-shrink-0"></i>Kembangkan</button>
+            <button type="button" data-ai="critic" class="flex items-center gap-2 px-3 py-3 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold active:scale-95"><i data-lucide="alert-circle" class="w-5 h-5 flex-shrink-0"></i>Kritik</button>
+            <button type="button" data-ai="prompt" class="flex items-center gap-2 px-3 py-3 rounded-2xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold active:scale-95"><i data-lucide="pencil" class="w-5 h-5 flex-shrink-0"></i>Jadi prompt</button>
         </div>
+        <button id="askAiBtn" type="button" class="w-full mt-2.5 px-4 py-2.5 rounded-full bg-black/5 dark:bg-white/10 text-left text-sm opacity-70">Tanya AI...</button>
+      </div>
+      <div id="chatFooter" class="hidden px-3 pt-1 pb-2" style="padding-bottom:calc(0.5rem + env(safe-area-inset-bottom,0px))">
         <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold mb-1.5"><input id="chatUseNote" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600" /> Pakai catatan ini</label>
         <div class="flex items-end gap-2">
           <textarea id="chatInput" rows="1" placeholder="Tulis pertanyaan..." class="min-w-0 flex-1 px-3 py-2.5 text-sm rounded-2xl bg-black/5 dark:bg-white/10 outline-none resize-none"></textarea>

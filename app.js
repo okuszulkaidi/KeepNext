@@ -797,7 +797,7 @@ Total sisa: ${formatRupiah(remaining)}`;
     const AI_ACTIONS = {
       typo:    { model: AI_SMALL, kind: 'edit', task: 'Perbaiki salah ketik dan tata bahasa tanpa mengubah makna dan susunan. Balas hasilnya saja.' },
       format:  { model: AI_SMALL, kind: 'edit', task: 'Rapikan teks berantakan menjadi paragraf dan poin yang mudah dibaca tanpa membuang informasi. Balas hasilnya saja.' },
-      todo:    { model: AI_SMALL, kind: 'todo', task: 'Ambil semua tugas dan tenggat waktu. Balas satu tugas per baris, tanpa nomor atau tanda apa pun. Jika tidak ada tugas, balas kosong.' },
+      translate: { model: AI_BIG, kind: 'edit', task: 'Terjemahkan: jika teks berbahasa Indonesia ke bahasa Inggris, selain itu ke bahasa Indonesia. Pertahankan susunan baris. Balas terjemahannya saja.' },
       summary: { model: AI_BIG, kind: 'text', task: 'Rangkum menjadi poin-poin penting tanpa kehilangan angka, tanggal, dan keputusan.' },
       critic:  { model: AI_BIG, kind: 'text', task: 'Jadilah teman diskusi yang kritis: sebutkan kelemahan, risiko, sudut pandang lain, lalu saran perbaikan.' },
       quiz:    { model: AI_BIG, kind: 'text', task: 'Buat 5 pertanyaan uji pemahaman (bukan sekadar hafalan) dari catatan, lalu kunci jawabannya di bagian bawah.' },
@@ -830,12 +830,11 @@ Total sisa: ${formatRupiah(remaining)}`;
       if (!draftNote) return;
       // Catatan hutang dan terkunci: chat tetap bisa, isinya tidak dikirim
       const blocked = draftNote.type === 'debt' || draftNote.isLocked;
-      $('aiMenu').classList.toggle('hidden', blocked);
-      $('aiMenu').open = false;
       $('chatUseNote').checked = false;
       $('chatUseNote').disabled = blocked;
       showChat();
       showAiModal(true);
+      setAiMode(blocked ? 'chat' : 'tools');
     };
     $('closeAiModal').onclick = closeAi;
 
@@ -859,9 +858,9 @@ Total sisa: ${formatRupiah(remaining)}`;
 
       const run = aiRun = { action, note: draftNote, before };
       const box = $('aiResult'), status = $('aiStatus');
-      $('aiMenu').open = false;
       $('chatList').classList.add('hidden'); $('chatEmpty').classList.add('hidden');
       $('aiResultBox').classList.remove('hidden');
+      setAiMode('result');
       $('aiApplyBtn').classList.add('hidden'); $('aiAppendBtn').classList.add('hidden'); $('aiCopyBtn').classList.add('hidden');
       box.value = ''; status.textContent = 'Menyusun...';
 
@@ -979,6 +978,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       chatId++; chatLog = []; chatBusy = false;
       $('chatList').innerHTML = ''; $('chatEmpty').classList.remove('hidden');
       showChat();
+      setAiMode('chat');
     };
     function showChat() {
       aiRun = null;
@@ -986,7 +986,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('chatList').classList.remove('hidden');
       $('chatEmpty').classList.toggle('hidden', !!$('chatList').children.length);
     }
-    $('backToChatBtn').onclick = showChat;
+    $('backToChatBtn').onclick = () => { showChat(); setAiMode('tools'); };
 
     // ---------- Judul & tag otomatis saat catatan ditutup (hanya mengisi yang kosong) ----------
     let lastSavedId = null;
@@ -1027,17 +1027,30 @@ Total sisa: ${formatRupiah(remaining)}`;
     }
 
     // ---------- Panel AI: tinggi & posisi mengikuti layar dan keyboard ----------
-    let aiTall = false;
+    let aiTall = false, aiMode = 'tools';
+    function setAiMode(mode) {
+      aiMode = mode;
+      const tools = mode === 'tools';
+      $('aiToolsBox').classList.toggle('hidden', !tools);
+      $('aiBody').classList.toggle('hidden', tools);
+      $('chatFooter').classList.toggle('hidden', tools || !!aiRun);
+      $('newChatBtn').classList.toggle('hidden', tools || !!aiRun);
+      $('aiToolsBtn').classList.toggle('hidden', tools || $('chatUseNote').disabled);
+      $('aiTitle').textContent = tools ? 'Alat AI' : 'AI';
+      placeAi();
+    }
+    $('askAiBtn').onclick = () => { showChat(); setAiMode('chat'); $('chatInput').focus(); };
+    $('aiToolsBtn').onclick = () => { showChat(); setAiMode('tools'); };
     function placeAi() {
       const panel = $('aiModal'), card = $('noteModalCard'), open = !panel.classList.contains('hidden');
       $('modalFooterBar').style.display = open ? 'none' : '';
       if (!open) { card.style.paddingBottom = ''; return; }
       const vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
       const keyboard = h < window.innerHeight * 0.75;
-      const height = Math.round(h * (aiTall ? 1 : keyboard ? 0.8 : 0.62));
-      panel.style.height = `${height}px`;
+      panel.style.height = aiMode === 'tools' ? 'auto' : `${Math.round(h * (aiTall ? 1 : keyboard ? 0.8 : 0.62))}px`;
+      const height = panel.offsetHeight;
       panel.style.bottom = `${vv ? Math.max(0, window.innerHeight - h - vv.offsetTop) : 0}px`;
-      card.style.paddingBottom = window.innerWidth < 640 && !aiTall ? `${height}px` : '';
+      card.style.paddingBottom = window.innerWidth < 640 && !(aiTall && aiMode !== 'tools') ? `${height}px` : '';
     }
     $('aiSizeBtn').onclick = () => { aiTall = !aiTall; placeAi(); };
     window.visualViewport?.addEventListener('resize', placeAi);
