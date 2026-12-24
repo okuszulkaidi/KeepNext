@@ -77,38 +77,67 @@
     $('updateReloadBtn').onclick = () => location.reload();
     $('updateDismissBtn').onclick = () => $('updateBanner').classList.add('hidden');
 
-    // ---------- Tombol Install PWA Manual (Drawer) ----------
+    // ---------- Wajib Install PWA Gate + Tombol Install Manual ----------
     let deferredInstallPrompt = null;
     const installPwaBtn = $('installPwaBtn');
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const pwaGateScreen = $('pwaGateScreen');
+    const pwaGateInstallBtn = $('pwaGateInstallBtn');
+    const pwaGateHint = $('pwaGateHint');
+
+    function isAppInstalledStandalone() {
+      return window.matchMedia('(display-mode: standalone)').matches
+        || window.navigator.standalone === true
+        || document.referrer.startsWith('android-app://');
+    }
+
+    function updatePwaGate() {
+      const standalone = isAppInstalledStandalone();
+      if (pwaGateScreen) {
+        pwaGateScreen.classList.toggle('hidden', standalone);
+        pwaGateScreen.classList.toggle('flex', !standalone);
+      }
+      if (installPwaBtn) {
+        installPwaBtn.classList.toggle('hidden', standalone || !deferredInstallPrompt);
+      }
+      document.body.style.overflow = standalone ? '' : 'hidden';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Jalankan pengecekan langsung saat halaman dibuka
+    updatePwaGate();
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
-      if (installPwaBtn && !isStandalone) installPwaBtn.classList.remove('hidden');
+      if (pwaGateHint) pwaGateHint.classList.add('hidden');
+      updatePwaGate();
     });
 
-    if (installPwaBtn) {
-      installPwaBtn.onclick = async () => {
-        if (!deferredInstallPrompt) {
-          showToast('Buka menu browser → Tambahkan ke layar utama');
-          return;
-        }
-        deferredInstallPrompt.prompt();
-        const { outcome } = await deferredInstallPrompt.userChoice;
-        if (outcome === 'accepted') {
-          showToast('Aplikasi sedang di-install...');
-        }
-        deferredInstallPrompt = null;
-        installPwaBtn.classList.add('hidden');
-        toggleDrawer(false);
-      };
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) {
+        if (pwaGateHint) pwaGateHint.classList.remove('hidden');
+        showToast('Buka menu browser → Tambahkan ke layar utama');
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        showToast('Aplikasi sedang di-install...');
+      }
+      deferredInstallPrompt = null;
+      if (installPwaBtn) installPwaBtn.classList.add('hidden');
+      if (typeof toggleDrawer === 'function') toggleDrawer(false);
     }
+
+    if (installPwaBtn) installPwaBtn.onclick = triggerPwaInstall;
+    if (pwaGateInstallBtn) pwaGateInstallBtn.onclick = triggerPwaInstall;
 
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
+      if (pwaGateScreen) pwaGateScreen.classList.add('hidden');
       if (installPwaBtn) installPwaBtn.classList.add('hidden');
-      showToast('KeepNext berhasil di-install!');
+      document.body.style.overflow = '';
+      showToast('KeepNext berhasil di-install! Buka dari layar utama.');
     });
 
 
