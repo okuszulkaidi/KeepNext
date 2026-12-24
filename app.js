@@ -706,34 +706,34 @@ Total sisa: ${formatRupiah(remaining)}`;
       ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
       ta.selectionStart = ta.selectionEnd = start + snippet.length;
       autoResizeTextarea();
-      $('insertVarModal').classList.add('hidden');
-      $('insertVarModal').classList.remove('flex');
-      $('customVarNameInput').value = '';
+      if ($('insertVarModal')) $('insertVarModal').classList.add('hidden');
+      if ($('insertVarModal')) $('insertVarModal').classList.remove('flex');
+      if ($('customVarNameInput')) $('customVarNameInput').value = '';
       ta.focus();
       showToast(`Disisipkan: ${snippet}`);
     }
 
-    $('openInsertVarBtn').onclick = () => {
+    if ($('openInsertVarBtn')) $('openInsertVarBtn').onclick = () => {
       if (draftNote?.isLocked) return showToast('Catatan terkunci');
-      $('insertVarModal').classList.remove('hidden');
-      $('insertVarModal').classList.add('flex');
+      if ($('insertVarModal')) $('insertVarModal').classList.remove('hidden');
+      if ($('insertVarModal')) $('insertVarModal').classList.add('flex');
       setTimeout(() => $('customVarNameInput').focus(), 50);
     };
-    $('closeInsertVarModal').onclick = () => {
-      $('insertVarModal').classList.add('hidden');
-      $('insertVarModal').classList.remove('flex');
+    if ($('closeInsertVarModal')) $('closeInsertVarModal').onclick = () => {
+      if ($('insertVarModal')) $('insertVarModal').classList.add('hidden');
+      if ($('insertVarModal')) $('insertVarModal').classList.remove('flex');
     };
-    $('insertVarModal').onclick = (e) => {
+    if ($('insertVarModal')) $('insertVarModal').onclick = (e) => {
       if (e.target === $('insertVarModal')) {
-        $('insertVarModal').classList.add('hidden');
-        $('insertVarModal').classList.remove('flex');
+        if ($('insertVarModal')) $('insertVarModal').classList.add('hidden');
+        if ($('insertVarModal')) $('insertVarModal').classList.remove('flex');
       }
     };
     document.querySelectorAll('.quick-var-chip').forEach(btn => {
       btn.onclick = () => insertVariableIntoTextarea(btn.dataset.quickVar);
     });
-    $('confirmInsertVarBtn').onclick = () => insertVariableIntoTextarea($('customVarNameInput').value);
-    $('customVarNameInput').onkeydown = (e) => {
+    if ($('confirmInsertVarBtn')) $('confirmInsertVarBtn').onclick = () => insertVariableIntoTextarea($('customVarNameInput').value);
+    if ($('customVarNameInput')) $('customVarNameInput').onkeydown = (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         insertVariableIntoTextarea($('customVarNameInput').value);
@@ -795,18 +795,18 @@ Total sisa: ${formatRupiah(remaining)}`;
       if (vars.length > 0) {
         $('smartVarDetectText').textContent = `Terdeteksi ${vars.length} variabel: ${vars.slice(0, 4).map(v => v.raw).join(', ')}${vars.length > 4 ? '...' : ''}`;
         const hasOtherFormat = vars.some(v => v.samples.some(s => !s.startsWith('{{')));
-        $('normalizeVarsBtn').classList.toggle('hidden', !hasOtherFormat);
+        if ($('normalizeVarsBtn')) $('normalizeVarsBtn').classList.toggle('hidden', !hasOtherFormat);
       } else {
         $('smartVarDetectText').textContent = 'Tempel prompt dari AI — variabel [..], {..}, {{..}}, <..> otomatis terdeteksi';
-        $('normalizeVarsBtn').classList.add('hidden');
+        if ($('normalizeVarsBtn')) $('normalizeVarsBtn').classList.add('hidden');
       }
     }
-    $('smartVarDetectBar').onclick = (e) => {
+    if ($('smartVarDetectBar')) $('smartVarDetectBar').onclick = (e) => {
       if (e.target.closest('#normalizeVarsBtn')) return;
       const text = $('noteContent').value || '';
       if (extractSmartVars(text).length > 0) handleSmartCopy(text);
     };
-    $('normalizeVarsBtn').onclick = () => {
+    if ($('normalizeVarsBtn')) $('normalizeVarsBtn').onclick = () => {
       $('noteContent').value = normalizeSmartVars($('noteContent').value || '');
       autoResizeTextarea();
       updateSmartVarDetectBar();
@@ -854,7 +854,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       container.querySelector('input')?.focus();
     }
 
-    $('confirmVarCopyBtn').onclick = () => {
+    if ($('confirmVarCopyBtn')) $('confirmVarCopyBtn').onclick = () => {
       let result = pendingVarText;
       const mem = getVarMemory();
       document.querySelectorAll('.var-input').forEach(inp => {
@@ -876,7 +876,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         $('varModal').classList.remove('flex');
       });
     };
-    $('closeVarModal').onclick = () => { $('varModal').classList.add('hidden'); $('varModal').classList.remove('flex'); };
+    if ($('closeVarModal')) $('closeVarModal').onclick = () => { $('varModal').classList.add('hidden'); $('varModal').classList.remove('flex'); };
 
     function autoDetectType(content = '') {
       const c = content.trim();
@@ -1423,8 +1423,8 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('noteTitle').disabled = locked;
       $('noteContent').disabled = locked;
       $('imageUploadInput').disabled = locked;
-      $('openInsertVarBtn').disabled = locked;
-      $('openInsertVarBtn').classList.toggle('opacity-40', locked);
+      if ($('openInsertVarBtn')) $('openInsertVarBtn').disabled = locked;
+      if ($('openInsertVarBtn')) $('openInsertVarBtn').classList.toggle('opacity-40', locked);
       $('modalDeleteBtn').classList.toggle('hidden', locked || !editingNoteId);
       $('lockNotice').classList.toggle('hidden', !locked);
       $('modalHistoryBtn').classList.toggle('hidden', !editingNoteId || !(draftNote.history || []).length);
@@ -1522,7 +1522,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('checklistEditorContainer').classList.add('hidden');
       $('noteContent').classList.add('hidden');
       $('mdPreviewContainer').classList.add('hidden');
-      $('smartVarDetectBar').classList.add('hidden');
+      if ($('smartVarDetectBar')) $('smartVarDetectBar').classList.add('hidden');
       $('modalPreviewBtn').classList.add('hidden');
       $('noteTitle').placeholder = 'Catatan Hutang';
 
@@ -2021,7 +2021,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         if (firstInput) firstInput.focus();
       }, 120);
     };
-    $('fabSmartVarBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = true; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('noteContent').focus(), 120); };
+    if ($('fabSmartVarBtn')) $('fabSmartVarBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = true; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('noteContent').focus(), 120); };
     $('fabImageBtn').onclick = () => { toggleFabMenu(false); window._smartVarEditorMode = false; openNoteModal(null); updateSmartVarDetectBar(); setTimeout(() => $('imageUploadInput').click(), 120); };
     $('closeModalBtn').onclick = () => closeNoteModal();
     $('noteModal').onclick = (e) => { if (e.target === $('noteModal')) closeNoteModal(); };
@@ -2166,7 +2166,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       };
     }
     if ($('quickTagAddBtn')) {
-      $('quickTagAddBtn').onclick = () => {
+      if ($('quickTagAddBtn')) $('quickTagAddBtn').onclick = () => {
         absorbTypedTags();
         renderQuickTagPopup($('noteTitle').value, $('noteContent').value);
       };
@@ -2225,7 +2225,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       }
     });
 
-    $('modalExportImgBtn').onclick = async () => {
+    if ($('modalExportImgBtn')) $('modalExportImgBtn').onclick = async () => {
       showToast('Membuat gambar PNG...');
       try {
         const canvas = await html2canvas($('noteModalCard'), { scale: 2, useCORS: true, backgroundColor: null });
@@ -2300,7 +2300,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       const blob = new Blob([JSON.stringify(notes, null, 2)], { type: 'application/json' });
       downloadDataUrl(URL.createObjectURL(blob), `keepnext-backup-${new Date().toISOString().slice(0,10)}.json`);
     };
-    $('modalDuplicateBtn').onclick = () => {
+    if ($('modalDuplicateBtn')) $('modalDuplicateBtn').onclick = () => {
       const title = ($('noteTitle').value || '').trim();
       const content = $('noteContent').value || '';
       const copyNote = {
