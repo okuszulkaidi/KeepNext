@@ -270,12 +270,6 @@
           <i data-lucide="image" class="w-4 h-4"></i>
         </span>
       </button>
-      <button id="fabSmartVarBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-lg border border-indigo-100 dark:border-slate-700 text-sm font-semibold active:scale-95 transition">
-        <span>Smart Variable</span>
-        <span class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white shadow-sm">
-          <i data-lucide="braces" class="w-4 h-4"></i>
-        </span>
-      </button>
       <button id="fabDebtBtn" type="button" class="flex items-center gap-2.5 pl-4 pr-3.5 py-2.5 rounded-full bg-rose-50 dark:bg-rose-950/70 text-slate-800 dark:text-slate-100 shadow-lg border border-rose-200/80 dark:border-rose-800/70 text-sm font-semibold active:scale-95 transition">
         <span>Hutang</span>
         <span class="w-8 h-8 rounded-full bg-rose-600 flex items-center justify-center text-white shadow-sm">
@@ -461,18 +455,7 @@
         <!-- Interactive Checklist Editor Container -->
         <div id="checklistEditorContainer" class="hidden space-y-1.5"></div>
 
-        <!-- Smart Variable Detect Bar -->
-        <div id="smartVarDetectBar" title="Ketuk untuk isi & salin variabel" class="hidden mb-2 px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition">
-          <div class="flex items-center gap-2 min-w-0">
-            <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
-            <span id="smartVarDetectText" class="text-xs font-medium text-indigo-700 dark:text-indigo-300 truncate">Tempel prompt dari AI — variabel otomatis terdeteksi</span>
-          </div>
-          <button id="normalizeVarsBtn" type="button" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold">Rapikan {{}}</button>
-        </div>
-
         <!-- Plain Textarea -->
-        <style>#enhanceBtn:has(+ #noteContent.hidden){display:none}</style>
-        <button id="enhanceBtn" type="button" class="mb-2 px-3 py-1.5 rounded-full bg-indigo-600 text-white text-xs font-semibold disabled:opacity-60">✨ Tingkatkan</button>
         <textarea id="noteContent" rows="1" placeholder="Tulis catatan..."
           class="w-full bg-transparent text-base outline-none resize-none overflow-hidden leading-relaxed placeholder-slate-400/80 min-h-[45vh] sm:min-h-[260px]"></textarea>
 
@@ -509,9 +492,7 @@
           <button id="modalColorToggleBtn" type="button" class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition active:scale-95" title="Warna Latar">
             <i data-lucide="palette" class="w-5 h-5"></i>
           </button>
-          <button id="openInsertVarBtn" type="button" class="hidden" title="Sisipkan Smart Variable">
-            <span>{{}}</span>
-          </button>
+          <button id="aiBtn" type="button" title="AI" class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center active:scale-95">✨</button>
         </div>
 
         <div class="flex items-center gap-1.5">
@@ -544,52 +525,47 @@
     </div>
   </div>
 
-  <!-- POPUP INSERT SMART VARIABLE -->
-  <div id="insertVarModal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-    <div class="w-full max-w-sm bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800">
+  <!-- POPUP AI -->
+  <div id="aiModal" class="fixed inset-0 z-[65] hidden items-end sm:items-center justify-center bg-black/60 p-3">
+    <div class="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 p-4">
       <div class="flex items-center justify-between mb-3">
-        <h3 class="font-bold text-base flex items-center gap-2">
-          <i data-lucide="braces" class="w-4 h-4 text-indigo-500"></i> Sisipkan Smart Variable
-        </h3>
-        <button id="closeInsertVarModal" class="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
+        <h3 class="text-sm font-bold">✨ AI</h3>
+        <button id="closeAiModal" type="button" class="px-2 text-lg">✕</button>
       </div>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Pilih cepat atau ketik nama variabel baru:</p>
-      <div class="flex flex-wrap gap-1.5 mb-3">
-        <button type="button" data-quick-var="topik" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{topik}}</button>
-        <button type="button" data-quick-var="gaya" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{gaya}}</button>
-        <button type="button" data-quick-var="target" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{target}}</button>
-        <button type="button" data-quick-var="bahasa" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{bahasa}}</button>
-        <button type="button" data-quick-var="nama" class="quick-var-chip px-2.5 py-1 rounded-full text-xs font-mono bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 dark:bg-slate-800 dark:hover:bg-indigo-950 dark:hover:text-indigo-300 transition">{{nama}}</button>
+      <div id="aiMenu">
+        <p class="text-[11px] font-semibold opacity-60 mb-1.5">Cepat</p>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button type="button" data-ai="title" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Buat judul</button>
+          <button type="button" data-ai="tags" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Buat tag</button>
+          <button type="button" data-ai="typo" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Koreksi typo</button>
+          <button type="button" data-ai="format" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Rapikan format</button>
+          <button type="button" data-ai="todo" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Jadikan checklist</button>
+        </div>
+        <p class="text-[11px] font-semibold opacity-60 mb-1.5">Mendalam</p>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <button type="button" data-ai="summary" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Rangkum</button>
+          <button type="button" data-ai="critic" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Kritik ide</button>
+          <button type="button" data-ai="quiz" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Buat kuis</button>
+          <button type="button" data-ai="idea" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Kembangkan ide</button>
+          <button type="button" data-ai="prompt" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Jadi prompt</button>
+        </div>
+        <div class="flex gap-2">
+          <input id="aiQuestion" type="text" placeholder="Tanya isi catatan..." class="min-w-0 flex-1 px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none" />
+          <button type="button" data-ai="ask" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Tanya</button>
+        </div>
       </div>
-      <div class="flex gap-2">
-        <input id="customVarNameInput" type="text" placeholder="Nama variabel custom..."
-          class="flex-1 px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none focus:ring-2 focus:ring-indigo-500" />
-        <button id="confirmInsertVarBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow">
-          Sisipkan
-        </button>
+      <div id="aiResultBox" class="hidden">
+        <p id="aiStatus" class="text-xs opacity-70 mb-2"></p>
+        <textarea id="aiResult" readonly rows="10" class="w-full p-3 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none"></textarea>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <button id="aiApplyBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"></button>
+          <button id="aiAppendBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">Tambah di bawah</button>
+          <button id="aiCopyBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">Salin</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- SMART VARIABLE PROMPT MODAL (SAAT COPY) -->
-  <div id="varModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-    <div class="w-full max-w-md bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[85vh] flex flex-col">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="font-bold text-base flex items-center gap-2">
-          <i data-lucide="sparkles" class="w-4 h-4 text-indigo-500"></i> Isi Variabel Prompt
-        </h3>
-        <button id="closeVarModal" class="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div id="varInputsContainer" class="space-y-3.5 mb-4 overflow-y-auto flex-1 pr-1"></div>
-      <button id="confirmVarCopyBtn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow">
-        Ganti & Salin ke Clipboard
-      </button>
-    </div>
-  </div>
 
   <!-- LIGHTBOX PREVIEW GAMBAR -->
   <div id="lightbox" style="background-color: rgba(0, 0, 0, 0.92);" class="fixed inset-0 z-[70] hidden flex-col items-center justify-center p-4 backdrop-blur-sm">
