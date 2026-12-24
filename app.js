@@ -740,11 +740,12 @@ Total sisa: ${formatRupiah(remaining)}`;
       prompt:  { model: AI_BIG, kind: 'edit', task: 'Ubah tulisan ini menjadi prompt yang jelas dan lengkap untuk AI, tanpa mengerjakan isinya. Balas promptnya saja.' },
       ask:     { model: AI_BIG, kind: 'text', task: 'Jawab pertanyaan hanya berdasarkan catatan yang diberikan, sebutkan judul catatan sumbernya. Jika tidak ada di catatan, katakan tidak ada.' }
     };
-    const getGroqKey = () => { try { return localStorage.getItem(GROQ_KEY) || ''; } catch { return ''; } };
+    const getGroqKey = () => { try { const k = localStorage.getItem(GROQ_KEY) || ''; return k.startsWith('gsk_') ? k : ''; } catch { return ''; } };
     const keyPlaceholder = () => getGroqKey() ? 'Tersimpan (isi untuk ganti)' : 'Tempel kunci gsk_...';
     $('groqKeyInput').placeholder = keyPlaceholder();
     $('saveGroqKeyBtn').onclick = () => {
       const v = $('groqKeyInput').value.trim();
+      if (v && !v.startsWith('gsk_')) return showToast('Itu bukan kunci Groq (harus diawali gsk_)');
       try { v ? localStorage.setItem(GROQ_KEY, v) : localStorage.removeItem(GROQ_KEY); } catch { return showToast('Gagal menyimpan'); }
       $('groqKeyInput').value = '';
       $('groqKeyInput').placeholder = keyPlaceholder();
