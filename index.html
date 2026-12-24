@@ -342,6 +342,10 @@
             <button id="saveGroqKeyBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Simpan</button>
           </div>
         </div>
+        <div class="px-4 py-2">
+          <label for="recipientInput" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Nama penerima (kwitansi)</label>
+          <input id="recipientInput" type="text" autocomplete="off" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 outline-none" />
+        </div>
         <button id="installPwaBtn" class="hidden w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition">
           <i data-lucide="smartphone" class="w-4 h-4"></i> Install Aplikasi
         </button>
@@ -492,7 +496,7 @@
           <button id="modalColorToggleBtn" type="button" class="w-10 h-10 rounded-full bg-black/[0.04] dark:bg-white/[0.08] hover:bg-black/10 dark:hover:bg-white/15 flex items-center justify-center transition active:scale-95" title="Warna Latar">
             <i data-lucide="palette" class="w-5 h-5"></i>
           </button>
-          <button id="aiBtn" type="button" title="AI" class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center active:scale-95">✨</button>
+          <button id="aiBtn" type="button" title="AI" class="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center active:scale-95"><span class="text-xs font-bold">AI</span></button>
         </div>
 
         <div class="flex items-center gap-1.5">
@@ -525,14 +529,16 @@
     </div>
   </div>
 
-  <!-- POPUP AI -->
-  <div id="aiModal" class="fixed inset-0 z-[65] hidden items-end sm:items-center justify-center bg-black/60 p-3">
-    <div class="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 p-4">
-      <div class="flex items-center justify-between mb-3">
-        <h3 class="text-sm font-bold">✨ AI</h3>
-        <button id="closeAiModal" type="button" class="px-2 text-lg">✕</button>
-      </div>
-      <div id="aiMenu">
+  <!-- LAYAR AI (penuh) -->
+  <div id="aiModal" class="fixed inset-x-0 top-0 z-[65] hidden flex-col bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100" style="height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)">
+    <div class="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+      <h3 class="text-base font-bold flex-1">AI</h3>
+      <button id="newChatBtn" type="button" class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Chat baru</button>
+      <button id="closeAiModal" type="button" class="px-2 text-lg" aria-label="Tutup">✕</button>
+    </div>
+    <div id="aiBody" class="flex-1 overflow-y-auto px-4 py-3">
+      <details id="aiMenu" class="mb-3">
+        <summary class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 cursor-pointer mb-2">Alat catatan</summary>
         <p class="text-[11px] font-semibold opacity-60 mb-1.5">Cepat</p>
         <div class="grid grid-cols-2 gap-2 mb-3">
           <button type="button" data-ai="title" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Buat judul</button>
@@ -549,19 +555,25 @@
           <button type="button" data-ai="idea" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Kembangkan ide</button>
           <button type="button" data-ai="prompt" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Jadi prompt</button>
         </div>
-        <div class="flex gap-2">
-          <input id="aiQuestion" type="text" placeholder="Tanya isi catatan..." class="min-w-0 flex-1 px-3 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none" />
-          <button type="button" data-ai="ask" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Tanya</button>
-        </div>
-      </div>
+      </details>
+      <p id="chatEmpty" class="text-sm text-center opacity-50 mt-10">Tanya apa saja.</p>
+      <div id="chatList" class="space-y-3"></div>
       <div id="aiResultBox" class="hidden">
         <p id="aiStatus" class="text-xs opacity-70 mb-2"></p>
         <textarea id="aiResult" readonly rows="10" class="w-full p-3 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none"></textarea>
         <div class="flex flex-wrap gap-2 mt-2">
+          <button id="backToChatBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">← Chat</button>
           <button id="aiApplyBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold"></button>
           <button id="aiAppendBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">Tambah di bawah</button>
           <button id="aiCopyBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">Salin</button>
         </div>
+      </div>
+    </div>
+    <div class="px-3 py-2 border-t border-slate-100 dark:border-slate-800">
+      <label class="flex items-center gap-2 text-xs font-semibold mb-2"><input id="chatUseNote" type="checkbox" class="w-4 h-4 accent-indigo-600" /> Pakai catatan ini</label>
+      <div class="flex items-end gap-2">
+        <textarea id="chatInput" rows="2" placeholder="Tulis pertanyaan..." class="min-w-0 flex-1 px-3 py-2 text-sm rounded-2xl bg-slate-100 dark:bg-slate-800 outline-none resize-none"></textarea>
+        <button id="chatSendBtn" type="button" class="px-4 py-3 rounded-2xl bg-indigo-600 text-white text-xs font-semibold">Kirim</button>
       </div>
     </div>
   </div>
