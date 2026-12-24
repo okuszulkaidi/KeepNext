@@ -1454,6 +1454,10 @@ Total sisa: ${formatRupiah(remaining)}`;
         if (confirm('Hapus permanen catatan ini?')) deleteNotePermanentFirebase(note.id);
       });
 
+      // Tahan kartu membuka menu, tanpa ikut menyeleksi kata (mencegah panel arti kata Chrome)
+      el.style.userSelect = el.style.webkitUserSelect = 'none';
+      el.style.webkitTouchCallout = 'none';
+
       let lpTimer = null;
       let lpTriggered = false;
       el.addEventListener('touchstart', () => {
