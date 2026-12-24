@@ -1,9 +1,10 @@
-const CACHE_NAME = 'keepnext-v21';
+const CACHE_NAME = 'keepnext-v22';
 
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './app.js',
+  './ai-panel.js',
   './style.css',
   './tailwind-config.js',
   './manifest.json',
