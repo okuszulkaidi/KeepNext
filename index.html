@@ -374,7 +374,7 @@
           <button id="modalLockBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Kunci / Read-Only">
             <i data-lucide="unlock" class="w-4 h-4"></i>
           </button>
-          <button id="modalHistoryBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition hidden" title="Riwayat Versi">
+          <button id="modalHistoryBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition hidden" title="Riwayat Edit">
             <i data-lucide="history" class="w-4 h-4"></i>
           </button>
           <button id="modalPreviewBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Mode Preview Markdown">
@@ -382,12 +382,6 @@
           </button>
           <button id="modalFocusBtn" class="hidden sm:inline-flex p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Mode Fokus Layar Penuh">
             <i data-lucide="maximize-2" class="w-4 h-4"></i>
-          </button>
-          <button id="modalDuplicateBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Duplikat catatan">
-            <i data-lucide="copy-plus" class="w-4 h-4"></i>
-          </button>
-          <button id="modalExportImgBtn" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition" title="Export Kartu jadi PNG">
-            <i data-lucide="image-down" class="w-4 h-4"></i>
           </button>
         </div>
 
@@ -404,9 +398,6 @@
       <div id="debtGearMenu" class="hidden absolute right-3 top-14 z-30 w-64 rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-2xl py-2">
         <button type="button" data-gear="modalPinBtn" class="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 dark:hover:bg-white/10">Sematkan</button>
         <button type="button" data-gear="modalLockBtn" class="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 dark:hover:bg-white/10">Kunci</button>
-        <button type="button" data-gear="modalHistoryBtn" class="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 dark:hover:bg-white/10">Riwayat versi</button>
-        <button type="button" data-gear="modalDuplicateBtn" class="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 dark:hover:bg-white/10">Duplikat</button>
-        <button type="button" data-gear="modalExportImgBtn" class="w-full text-left px-4 py-2.5 text-sm hover:bg-black/5 dark:hover:bg-white/10">Simpan gambar</button>
         <div class="px-4 pt-2 mt-1 border-t border-slate-100 dark:border-slate-800">
           <label for="recipientInput" class="block text-xs font-semibold opacity-70 mb-1">Nama penerima (kwitansi)</label>
           <input id="recipientInput" type="text" autocomplete="off" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 outline-none" />
@@ -414,7 +405,7 @@
       </div>
 
       <!-- Body -->
-      <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
+      <div id="modalBody" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
         <input id="noteTitle" data-home="body" type="text" placeholder="Judul catatan..."
           class="w-full bg-transparent text-xl font-bold outline-none placeholder-slate-400/80" />
 
@@ -529,7 +520,7 @@
     <div class="w-full max-w-md bg-white dark:bg-oledCard rounded-3xl p-5 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[80vh] flex flex-col">
       <div class="flex items-center justify-between mb-3">
         <h3 class="font-bold text-base flex items-center gap-2">
-          <i data-lucide="history" class="w-4 h-4 text-indigo-500"></i> Riwayat Versi Catatan
+          <i data-lucide="history" class="w-4 h-4 text-indigo-500"></i> Riwayat Edit
         </h3>
         <button id="closeHistoryModal" class="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -539,35 +530,18 @@
     </div>
   </div>
 
-  <!-- LAYAR AI (penuh) -->
-  <div id="aiModal" class="fixed inset-x-0 top-0 z-[65] hidden flex-col bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100" style="height:100dvh;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)">
-    <div class="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-      <h3 class="text-base font-bold flex-1">AI</h3>
-      <button id="newChatBtn" type="button" class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Chat baru</button>
-      <button id="closeAiModal" type="button" class="px-2 text-lg" aria-label="Tutup">✕</button>
-    </div>
-    <div id="aiBody" class="flex-1 overflow-y-auto px-4 py-3">
-      <details id="aiMenu" class="mb-3">
-        <summary class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 cursor-pointer mb-2">Alat catatan</summary>
-        <p class="text-[11px] font-semibold opacity-60 mb-1.5">Cepat</p>
-        <div class="grid grid-cols-2 gap-2 mb-3">
-          <button type="button" data-ai="title" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Buat judul</button>
-          <button type="button" data-ai="tags" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Buat tag</button>
-          <button type="button" data-ai="typo" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Koreksi typo</button>
-          <button type="button" data-ai="format" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Rapikan format</button>
-          <button type="button" data-ai="todo" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Jadikan checklist</button>
-        </div>
-        <p class="text-[11px] font-semibold opacity-60 mb-1.5">Mendalam</p>
-        <div class="grid grid-cols-2 gap-2 mb-3">
-          <button type="button" data-ai="summary" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Rangkum</button>
-          <button type="button" data-ai="critic" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Kritik ide</button>
-          <button type="button" data-ai="quiz" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Buat kuis</button>
-          <button type="button" data-ai="idea" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Kembangkan ide</button>
-          <button type="button" data-ai="prompt" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-left">Jadi prompt</button>
-        </div>
-      </details>
-      <p id="chatEmpty" class="text-sm text-center opacity-50 mt-10">Tanya apa saja.</p>
-      <div id="chatList" class="space-y-3"></div>
+  <!-- PANEL AI (dari bawah, catatan tetap terlihat) -->
+  <div id="aiModal" class="fixed inset-x-0 bottom-0 z-[65] hidden flex-col sm:max-w-2xl sm:mx-auto rounded-t-3xl bg-white dark:bg-oledCard text-slate-800 dark:text-slate-100 shadow-[0_-8px_30px_rgba(0,0,0,0.18)]">
+    <div id="aiTint" class="flex flex-col h-full rounded-t-3xl">
+      <button id="aiSizeBtn" type="button" aria-label="Besarkan atau kecilkan" class="w-full pt-2 pb-1 flex justify-center"><span class="w-10 h-1.5 rounded-full bg-black/20 dark:bg-white/25"></span></button>
+      <div class="flex items-center gap-2 px-4">
+        <h3 class="text-sm font-bold flex-1">AI</h3>
+        <button id="newChatBtn" type="button" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Chat baru</button>
+        <button id="closeAiModal" type="button" class="px-2 text-base" aria-label="Tutup">✕</button>
+      </div>
+      <div id="aiBody" class="flex-1 min-h-0 overflow-y-auto px-4 py-2">
+        <p id="chatEmpty" class="text-sm text-center opacity-50 mt-4">Tanya apa saja.</p>
+        <div id="chatList" class="space-y-3"></div>
       <div id="aiResultBox" class="hidden">
         <p id="aiStatus" class="text-xs opacity-70 mb-2"></p>
         <textarea id="aiResult" readonly rows="10" class="w-full p-3 text-sm rounded-xl bg-slate-100 dark:bg-slate-800 outline-none"></textarea>
@@ -578,12 +552,23 @@
           <button id="aiCopyBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-semibold">Salin</button>
         </div>
       </div>
-    </div>
-    <div class="px-3 py-2 border-t border-slate-100 dark:border-slate-800">
-      <label class="flex items-center gap-2 text-xs font-semibold mb-2"><input id="chatUseNote" type="checkbox" class="w-4 h-4 accent-indigo-600" /> Pakai catatan ini</label>
-      <div class="flex items-end gap-2">
-        <textarea id="chatInput" rows="2" placeholder="Tulis pertanyaan..." class="min-w-0 flex-1 px-3 py-2 text-sm rounded-2xl bg-slate-100 dark:bg-slate-800 outline-none resize-none"></textarea>
-        <button id="chatSendBtn" type="button" class="px-4 py-3 rounded-2xl bg-indigo-600 text-white text-xs font-semibold">Kirim</button>
+      </div>
+      <div class="px-3 pt-1 pb-2" style="padding-bottom:calc(0.5rem + env(safe-area-inset-bottom,0px))">
+        <div id="aiMenu" class="flex flex-wrap gap-1.5 mb-2">
+          <button type="button" data-ai="typo" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Typo</button>
+          <button type="button" data-ai="format" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Rapikan</button>
+          <button type="button" data-ai="todo" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Checklist</button>
+          <button type="button" data-ai="summary" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Rangkum</button>
+          <button type="button" data-ai="critic" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Kritik</button>
+          <button type="button" data-ai="quiz" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Kuis</button>
+          <button type="button" data-ai="idea" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Kembangkan</button>
+          <button type="button" data-ai="prompt" class="px-2.5 py-1 rounded-full bg-black/5 dark:bg-white/10 text-[11px] font-semibold">Jadi prompt</button>
+        </div>
+        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold mb-1.5"><input id="chatUseNote" type="checkbox" class="w-3.5 h-3.5 accent-indigo-600" /> Pakai catatan ini</label>
+        <div class="flex items-end gap-2">
+          <textarea id="chatInput" rows="1" placeholder="Tulis pertanyaan..." class="min-w-0 flex-1 px-3 py-2.5 text-sm rounded-2xl bg-black/5 dark:bg-white/10 outline-none resize-none"></textarea>
+          <button id="chatSendBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-xs font-semibold">Kirim</button>
+        </div>
       </div>
     </div>
   </div>
