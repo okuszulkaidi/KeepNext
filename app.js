@@ -280,7 +280,7 @@
       let y = 70;
       text('KWITANSI', W / 2, y, { size: 40, bold: true, align: 'center' });
       line(y += 30);
-      [['Nama', entry.name || '-'], ['Keperluan', entry.note || '-'], ['Total', formatRupiah(total)]].forEach(([k, v]) => {
+      [['Nama', entry.name || '-'], ['Keterangan', entry.note || '-'], ['Total', formatRupiah(total)]].forEach(([k, v]) => {
         y += 46; text(k, 40, y, { color: '#64748b' }); text(v, 220, y, { bold: true, max: W - 260 });
       });
       line(y += 28);
@@ -1627,6 +1627,31 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('modalFooterBar').classList.toggle('hidden', hide);
     }
 
+    // Catatan hutang: judul sejajar gear di bilah atas, ikon lain masuk menu gear, tanpa AI
+    const closeGear = () => $('debtGearMenu').classList.add('hidden');
+    function setDebtHeader(on) {
+      const title = $('noteTitle'), bar = $('modalTopBar');
+      $('modalTopActions').classList.toggle('hidden', on);
+      $('debtGearBtn').classList.toggle('hidden', !on);
+      $('aiBtn').classList.toggle('hidden', draftNote?.type === 'debt');
+      if (on) { title.classList.add('flex-1', 'min-w-0'); bar.prepend(title); }
+      else if (title.parentElement === bar) {
+        title.classList.remove('flex-1', 'min-w-0');
+        $('modalImagesGrid').before(title);
+      }
+      closeGear();
+    }
+    $('debtGearBtn').onclick = e => {
+      e.stopPropagation();
+      const q = id => document.querySelector(`[data-gear="${id}"]`);
+      q('modalPinBtn').textContent = draftNote.isPinned ? 'Lepas sematan' : 'Sematkan';
+      q('modalLockBtn').textContent = draftNote.isLocked ? 'Buka kunci' : 'Kunci';
+      q('modalHistoryBtn').classList.toggle('hidden', $('modalHistoryBtn').classList.contains('hidden'));
+      $('debtGearMenu').classList.toggle('hidden');
+    };
+    document.querySelectorAll('[data-gear]').forEach(b => { b.onclick = () => { closeGear(); $(b.dataset.gear).click(); }; });
+    $('noteModalCard').addEventListener('click', e => { if (!$('debtGearMenu').contains(e.target)) closeGear(); });
+
     function payNow(id) {
       if (!commitPendingDebtPayments(id)) return showToast('Isi nominal bayar dulu');
       autoSaveCurrentNote();
@@ -1665,6 +1690,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('debtAddEntryBtn').classList.toggle('hidden', locked || !!detail);
       $('noteTitle').classList.toggle('hidden', !!detail);
       setModalBars(!!detail);
+      setDebtHeader(!detail);
 
       // Filter chip UI
       document.querySelectorAll('#debtFilterChips button').forEach(btn => {
@@ -2042,6 +2068,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       }
       $('noteTitle').classList.remove('hidden');
       setModalBars(false);
+      setDebtHeader(false);
       debtEditMode = false;
       applyModalColor(draftNote.color || 'default');
       renderModalImages();
