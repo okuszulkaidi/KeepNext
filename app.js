@@ -261,6 +261,7 @@
           note: e.note || '',
           phone: e.phone || '',
           due: e.due || '',
+          cicil: !!e.cicil,
           payments: Array.isArray(e.payments) ? e.payments : []
         }));
       }
@@ -288,7 +289,34 @@
     }
 
     const todayKey = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-    const isLate = e => !!e.due && e.due < todayKey() && !getDebtEntryStats(e).isPaid;
+    // Jadwal cicilan bulanan. Uang masuk menutup bulan paling lama dulu; DP mengurangi total.
+    const dateKey = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    function getSchedule(entry, today = todayKey()) {
+      // Tanpa isian tambahan: nominal & bulan pertama dari pembayaran pertama (bukan DP), tanggal tempo dari "Jatuh tempo"
+      const pays = entry?.payments || [];
+      const sorted = pays.filter(p => !p.dp).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      const monthly = Number(sorted[0]?.amount) || 0;
+      if (!entry.cicil || monthly <= 0 || !entry.due) return null;
+      const dp = pays.filter(p => p.dp).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      const total = Math.max(0, (Number(entry.amount) || 0) - dp);
+      const count = Math.min(600, Math.ceil(total / monthly));
+      const start = new Date(sorted[0].ts || Date.now());
+      const y = start.getFullYear(), m = start.getMonth() + 1, d = Number(entry.due.split('-')[2]);
+      const rows = [];
+      let paid = 0, k = 0;
+      for (let i = 0; i < count; i++) {
+        const last = new Date(y, m + i, 0).getDate();
+        const due = dateKey(new Date(y, m - 1 + i, Math.min(d, last)));
+        const need = Math.min((i + 1) * monthly, total);
+        while (paid < need && k < sorted.length) paid += Number(sorted[k++].amount) || 0;
+        const paidOn = paid >= need ? dateKey(new Date(sorted[k - 1].ts || Date.now())) : '';
+        rows.push({ due, paidOn, late: (paidOn || today) > due, overdue: !paidOn && today > due });
+      }
+      return { rows, next: rows.find(r => !r.paidOn)?.due || '', overdue: rows.filter(r => r.overdue), late: rows.filter(r => r.late) };
+    }
+    const nextDue = e => { const s = getSchedule(e); return s ? s.next : (e.due || ''); };
+    const isLate = e => { const s = getSchedule(e); return s ? s.overdue.length > 0 : !!e.due && e.due < todayKey() && !getDebtEntryStats(e).isPaid; };
+    const monthLabel = d => new Date(d + 'T00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
     const dueLabel = d => new Date(d + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
     function waUrl(entry) {
       let n = (entry.phone || '').replace(/\D/g, '');
@@ -876,6 +904,50 @@ Total sisa: ${formatRupiah(remaining)}`;
       });
     };
     $('closeVarModal').onclick = () => { $('varModal').classList.add('hidden'); $('varModal').classList.remove('flex'); };
+
+    // ---------- Smart Prompt: tulis biasa -> prompt matang (Groq; kunci hanya di HP ini) ----------
+    const GROQ_KEY = 'keepnext_groq_key';
+    const PROMPT_RULE = 'Ubah tulisan berikut menjadi prompt tingkat ahli yang jelas dan lengkap: tujuan, konteks, rincian permintaan, batasan, dan bentuk hasil. Pertahankan maksud asli, jangan mengerjakan isinya, jangan mengarang data. Tulis dalam bahasa yang sama. Balas hanya dengan prompt hasilnya.';
+    const getGroqKey = () => { try { return localStorage.getItem(GROQ_KEY) || ''; } catch { return ''; } };
+    $('groqKeyInput').placeholder = getGroqKey() ? 'Tersimpan (isi untuk ganti)' : 'Tempel kunci gsk_...';
+    $('saveGroqKeyBtn').onclick = () => {
+      const v = $('groqKeyInput').value.trim();
+      try { v ? localStorage.setItem(GROQ_KEY, v) : localStorage.removeItem(GROQ_KEY); } catch { return showToast('Gagal menyimpan'); }
+      $('groqKeyInput').value = '';
+      $('groqKeyInput').placeholder = v ? 'Tersimpan (isi untuk ganti)' : 'Tempel kunci gsk_...';
+      showToast(v ? 'Kunci tersimpan' : 'Kunci dihapus');
+    };
+    $('enhanceBtn').onclick = async () => {
+      const ta = $('noteContent'), btn = $('enhanceBtn'), original = ta.value.trim(), before = ta.value;
+      if (!original) return showToast('Tulis dulu permintaannya');
+      // Cadangan: salin perintah + tulisan untuk ditempel ke AI lain
+      const fallback = async reason => {
+        const ok = await copyTextSafe(`${PROMPT_RULE}\n\n"${original}"`);
+        showToast(ok ? `${reason}. Perintah disalin, tempel ke AI` : `${reason}. Gagal menyalin`);
+      };
+      const key = getGroqKey();
+      if (!key) return fallback('Kunci Groq belum diisi');
+      btn.disabled = true; btn.textContent = 'Menyusun...';
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 30000);
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST', signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+          body: JSON.stringify({ model: 'openai/gpt-oss-120b', messages: [{ role: 'system', content: PROMPT_RULE }, { role: 'user', content: original }] })
+        });
+        if (!res.ok) throw new Error(res.status === 401 ? 'Kunci Groq ditolak' : res.status === 429 ? 'Batas Groq habis' : `Groq eror ${res.status}`);
+        const out = (await res.json()).choices?.[0]?.message?.content?.trim();
+        if (!out) throw new Error('Groq tidak memberi hasil');
+        if (ta.value !== before) return showToast('Catatan berubah, hasil tidak dipasang');
+        ta.value = out;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        showToast('Prompt ditingkatkan. Tekan undo untuk batal');
+      } catch (err) {
+        await fallback(err.name === 'AbortError' || err instanceof TypeError ? 'Tidak tersambung ke Groq' : err.message);
+      } finally {
+        clearTimeout(timer); btn.disabled = false; btn.textContent = '✨ Tingkatkan';
+      }
+    };
 
     function autoDetectType(content = '') {
       const c = content.trim();
@@ -1557,7 +1629,7 @@ Total sisa: ${formatRupiah(remaining)}`;
 
       const listEl = $('debtEntriesList');
       listEl.className = detail || !filtered.length ? '' : 'rounded-2xl bg-white dark:bg-white/5 px-3 shadow-sm divide-y divide-black/5 dark:divide-white/10';
-      if (!detail) filtered.sort((x, y) => getDebtEntryStats(x).isPaid - getDebtEntryStats(y).isPaid || isLate(y) - isLate(x) || (x.due || '9999').localeCompare(y.due || '9999'));
+      if (!detail) filtered.sort((x, y) => getDebtEntryStats(x).isPaid - getDebtEntryStats(y).isPaid || isLate(y) - isLate(x) || (nextDue(x) || '9999').localeCompare(nextDue(y) || '9999'));
       if (filtered.length === 0) {
         listEl.innerHTML = `<p class="text-[11px] opacity-50 italic py-4 text-center">${draftNote.debtEntries.length === 0 ? 'Belum ada orang. Tekan "+ Tambah Orang".' : 'Tidak ada nama yang cocok.'}</p>`;
         if (window.lucide) lucide.createIcons();
@@ -1626,7 +1698,8 @@ Total sisa: ${formatRupiah(remaining)}`;
             <label class="block text-xs opacity-80">Barang / keterangan<input type="text" data-debt-note="${escapeHtml(entry.id)}" value="${escapeHtml(entry.note || '')}" class="${box}" /></label>
             <label class="block text-xs opacity-80">Total hutang (Rp)<input type="number" inputmode="numeric" min="0" data-debt-amount="${escapeHtml(entry.id)}" value="${entry.amount || ''}" class="${box}" /></label>
             <label class="block text-xs opacity-80">Nomor WA<input type="tel" inputmode="tel" data-debt-phone="${escapeHtml(entry.id)}" value="${escapeHtml(entry.phone || '')}" placeholder="08..." class="${box}" /></label>
-            <label class="block text-xs opacity-80">Jatuh tempo<input type="date" data-debt-due="${escapeHtml(entry.id)}" value="${escapeHtml(entry.due || '')}" class="${box}" /></label>`;
+            <label class="block text-xs opacity-80">Jatuh tempo<input type="date" data-debt-due="${escapeHtml(entry.id)}" value="${escapeHtml(entry.due || '')}" class="${box}" /></label>
+            <label class="flex items-center gap-2 text-xs font-semibold py-1"><input type="checkbox" data-debt-cicil="${escapeHtml(entry.id)}" ${entry.cicil ? 'checked' : ''} class="w-4 h-4 accent-indigo-600" /> Cicilan bulanan</label>`;
 
         if (isNew) return `
           <div class="space-y-3">
@@ -1655,7 +1728,16 @@ Total sisa: ${formatRupiah(remaining)}`;
               <p class="text-xs opacity-70">${escapeHtml(entry.note || 'Hutang')}</p>
               <p class="text-3xl font-extrabold text-indigo-900 dark:text-indigo-200">${st.isPaid ? 'Lunas ✓' : formatRupiah(st.remaining)}</p>
               <p class="text-xs opacity-70">${st.isPaid ? 'total' : 'sisa dari'} ${formatRupiah(st.total)}</p>
-              ${entry.due && !st.isPaid ? `<p class="text-xs font-bold ${isLate(entry) ? 'text-rose-700 dark:text-rose-300' : 'opacity-70'}">${isLate(entry) ? 'Telat · ' : ''}Jatuh tempo ${dueLabel(entry.due)}</p>` : ''}
+              ${(() => {
+                const sch = getSchedule(entry), due = nextDue(entry), late = isLate(entry);
+                const line = due && !st.isPaid ? `<p class="text-xs font-bold ${late ? 'text-rose-700 dark:text-rose-300' : 'opacity-70'}">${late ? (sch ? `Telat ${sch.overdue.length} bulan · ` : 'Telat · ') : ''}Jatuh tempo ${dueLabel(late && sch ? sch.overdue[0].due : due)}</p>` : '';
+                if (!sch || !sch.late.length) return line;
+                const items = sch.late.map(r => {
+                  const days = Math.round((new Date((r.paidOn || todayKey()) + 'T00:00') - new Date(r.due + 'T00:00')) / 86400000);
+                  return `<li>${monthLabel(r.due)}: ${r.paidOn ? `dibayar ${dueLabel(r.paidOn)}` : 'belum dibayar'} (telat ${days} hari)</li>`;
+                }).join('');
+                return `${line}<details class="mt-1 text-xs"><summary class="font-bold text-amber-700 dark:text-amber-300 cursor-pointer">⚠ Pernah telat ${sch.late.length} kali</summary><ul class="mt-1 space-y-0.5 opacity-80">${items}</ul></details>`;
+              })()}
             </div>
             ${!locked ? `
               <div class="flex items-center gap-2 p-2 rounded-xl bg-white dark:bg-black/30 border border-black/10 dark:border-white/10">
@@ -1698,6 +1780,15 @@ Total sisa: ${formatRupiah(remaining)}`;
         inp.oninput = () => {
           const entry = draftNote.debtEntries.find(e => e.id === inp.dataset.debtNote);
           if (entry) entry.note = inp.value;
+        };
+      });
+
+      listEl.querySelectorAll('[data-debt-cicil]').forEach(inp => {
+        inp.onchange = () => {
+          const entry = draftNote.debtEntries.find(e => e.id === inp.dataset.debtCicil);
+          if (!entry) return;
+          entry.cicil = inp.checked;
+          autoSaveCurrentNote();
         };
       });
 
