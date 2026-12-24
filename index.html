@@ -131,27 +131,6 @@
 </head>
 <body class="bg-[#faf8f4] text-slate-800 dark:bg-oled dark:text-slate-100 min-h-screen pb-24 transition-colors duration-200">
 
-  <!-- PWA INSTALL GATE (WAJIB INSTALL) -->
-  <div id="pwaGateScreen" class="hidden fixed inset-0 z-[120] flex flex-col items-center justify-center bg-[#faf8f4] dark:bg-oled px-6 text-center">
-    <div class="w-full max-w-sm bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-2xl space-y-5">
-      <img src="./icon-192.png" alt="KeepNext Logo" class="w-20 h-20 mx-auto rounded-2xl shadow-lg object-cover border border-slate-200/60 dark:border-slate-700/60" />
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight mb-1">Install KeepNext</h1>
-        <p class="text-sm text-slate-500 dark:text-slate-400">Aplikasi ini wajib di-install ke perangkat terlebih dahulu sebelum dapat digunakan.</p>
-      </div>
-
-      <button id="pwaGateInstallBtn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition">
-        <i data-lucide="download" class="w-4 h-4"></i>
-        <span>Install Sekarang</span>
-      </button>
-
-      <!-- Petunjuk manual untuk iOS / browser yang tidak memicu popup otomatis -->
-      <p id="pwaGateHint" class="hidden text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/50 p-3 rounded-xl leading-relaxed">
-        Jika popup install tidak muncul, buka menu browser (⋮ atau ikon Share di iOS) lalu pilih <b>"Tambahkan ke layar utama / Install aplikasi"</b>.
-      </p>
-    </div>
-  </div>
-
   <!-- AUTH OVERLAY (GOOGLE LOGIN) -->
   <div id="authScreen" class="hidden opacity-0 pointer-events-none fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-50 dark:bg-oled px-6 transition-opacity duration-300">
     <div class="w-full max-w-sm bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-2xl text-center">
@@ -716,5 +695,19 @@
     </div>
   </div>
 
+  <!-- PWA GATE (WAJIB INSTALL / BUKA DI BROWSER) -->
+  <div id="pwaGateScreen" class="hidden fixed inset-0 z-[110] flex-col items-center justify-center bg-slate-50 dark:bg-oled px-6 text-center">
+    <div class="w-full max-w-sm bg-white dark:bg-oledCard border border-slate-200 dark:border-slate-800 rounded-3xl p-8 shadow-2xl">
+      <img src="./icon-192.png" alt="KeepNext Logo" class="w-20 h-20 mx-auto rounded-2xl shadow-lg object-cover mb-5 border border-slate-200/60 dark:border-slate-700/60" />
+      <h1 class="text-2xl font-bold tracking-tight mb-1">KeepNext</h1>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">Install aplikasi untuk pengalaman layar penuh & offline terbaik.</p>
+      <button id="pwaGateInstallBtn" type="button" class="w-full py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition">
+        <i data-lucide="smartphone" class="w-4 h-4"></i>
+        <span>Install Aplikasi</span>
+      </button>
+      <p id="pwaGateHint" class="hidden mt-4 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60 p-3 rounded-xl leading-relaxed text-left"></p>
+    </div>
+  </div>
+  <script src="./pwa-gate.js"></script>
 </body>
 </html>
