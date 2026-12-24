@@ -5,8 +5,7 @@ const cleanAi = (t = '') =>
     .map((part, i) =>
       i % 2
         ? part
-        : part.replace(/\*\*([^*
-]+)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '')
+        : part.replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '')
     )
     .join('```')
     .trim();
