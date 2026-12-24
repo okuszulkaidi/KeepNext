@@ -797,7 +797,9 @@ Total sisa: ${formatRupiah(remaining)}`;
     const AI_ACTIONS = {
       typo:    { model: AI_SMALL, kind: 'edit', task: 'Perbaiki salah ketik dan tata bahasa tanpa mengubah makna dan susunan. Balas hasilnya saja.' },
       format:  { model: AI_SMALL, kind: 'edit', task: 'Rapikan teks berantakan menjadi paragraf dan poin yang mudah dibaca tanpa membuang informasi. Balas hasilnya saja.' },
-      translate: { model: AI_BIG, kind: 'edit', task: 'Terjemahkan: jika teks berbahasa Indonesia ke bahasa Inggris, selain itu ke bahasa Indonesia. Pertahankan susunan baris. Balas terjemahannya saja.' },
+      tr_id: { model: AI_BIG, kind: 'edit', title: 'Terjemahan · Indonesia', task: 'Terjemahkan ke bahasa Indonesia. Pertahankan susunan baris dan teks seperti {{...}} apa adanya. Balas terjemahannya saja.' },
+      tr_en: { model: AI_BIG, kind: 'edit', title: 'Terjemahan · Inggris', task: 'Terjemahkan ke bahasa Inggris. Pertahankan susunan baris dan teks seperti {{...}} apa adanya. Balas terjemahannya saja.' },
+      tr_ar: { model: AI_BIG, kind: 'edit', title: 'Terjemahan · Arab', task: 'Terjemahkan ke bahasa Arab fusha lengkap dengan harakat. Pertahankan susunan baris dan teks seperti {{...}} apa adanya. Balas terjemahannya saja.' },
       summary: { model: AI_BIG, kind: 'text', task: 'Rangkum menjadi poin-poin penting tanpa kehilangan angka, tanggal, dan keputusan.' },
       critic:  { model: AI_BIG, kind: 'text', task: 'Jadilah teman diskusi yang kritis: sebutkan kelemahan, risiko, sudut pandang lain, lalu saran perbaikan.' },
       quiz:    { model: AI_BIG, kind: 'text', task: 'Buat 5 pertanyaan uji pemahaman (bukan sekadar hafalan) dari catatan, lalu kunci jawabannya di bagian bawah.' },
@@ -862,6 +864,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('aiResultBox').classList.remove('hidden');
       setAiMode('result');
       $('aiApplyBtn').classList.add('hidden'); $('aiAppendBtn').classList.add('hidden'); $('aiCopyBtn').classList.add('hidden');
+      resetArab();
       box.value = ''; status.textContent = 'Menyusun...';
 
       // Cadangan: salin perintah + isi untuk ditempel ke AI lain
@@ -885,6 +888,10 @@ Total sisa: ${formatRupiah(remaining)}`;
         if (aiRun !== run) return;
         if (!out) { status.textContent = action.kind === 'todo' ? 'Tidak ada tugas ditemukan.' : 'Tidak ada hasil.'; return; }
         box.value = action.kind === 'text' ? cleanAi(out) : out;
+        if (name === 'tr_ar') {
+          box.dir = 'rtl'; box.classList.remove('text-sm'); box.classList.add('text-xl', 'leading-loose');
+          $('aiReadBtn').classList.remove('hidden');
+        }
         const incomplete = choice.finish_reason === 'length';
         status.textContent = incomplete ? 'Hasil terpotong, tidak bisa mengganti catatan.' : cut ? 'Hanya bagian awal catatan yang dibaca.' : 'Periksa dulu, AI bisa salah.';
         $('aiCopyBtn').classList.remove('hidden');
@@ -986,7 +993,6 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('chatList').classList.remove('hidden');
       $('chatEmpty').classList.toggle('hidden', !!$('chatList').children.length);
     }
-    $('backToChatBtn').onclick = () => { showChat(); setAiMode('tools'); };
 
     // ---------- Judul & tag otomatis saat catatan ditutup (hanya mengisi yang kosong) ----------
     let lastSavedId = null;
@@ -1036,7 +1042,8 @@ Total sisa: ${formatRupiah(remaining)}`;
       $('chatFooter').classList.toggle('hidden', tools || !!aiRun);
       $('newChatBtn').classList.toggle('hidden', tools || !!aiRun);
       $('aiToolsBtn').classList.toggle('hidden', tools || $('chatUseNote').disabled);
-      $('aiTitle').textContent = tools ? 'Alat AI' : 'AI';
+      $('aiTitle').textContent = tools ? 'Alat AI' : (aiRun?.action.title || 'AI');
+      $('langPick').classList.add('hidden');
       placeAi();
     }
     $('askAiBtn').onclick = () => { showChat(); setAiMode('chat'); $('chatInput').focus(); };
@@ -1055,6 +1062,40 @@ Total sisa: ${formatRupiah(remaining)}`;
     $('aiSizeBtn').onclick = () => { aiTall = !aiTall; placeAi(); };
     window.visualViewport?.addEventListener('resize', placeAi);
     window.visualViewport?.addEventListener('scroll', placeAi);
+
+    // ---------- Cara baca Latin untuk hasil Arab ----------
+    function resetArab() {
+      const box = $('aiResult');
+      box.dir = 'ltr'; box.classList.remove('text-xl', 'leading-loose'); box.classList.add('text-sm');
+      $('aiReadBtn').classList.add('hidden'); $('aiReading').classList.add('hidden'); $('aiReading').textContent = '';
+    }
+    $('aiReadBtn').onclick = async () => {
+      const out = $('aiReading'), run = aiRun, key = getGroqKey();
+      if (!run || !key) return;
+      if (out.textContent) return out.classList.toggle('hidden');
+      out.textContent = 'Menyusun...'; out.classList.remove('hidden');
+      const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 30000);
+      try {
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST', signal: ctrl.signal,
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+          body: JSON.stringify({ model: AI_BIG, reasoning_effort: 'low', max_completion_tokens: 2500, messages: [
+            { role: 'system', content: 'Tulis cara baca teks Arab ini dalam huruf Latin yang mudah dibaca orang Indonesia. Pertahankan baris. Balas hanya cara bacanya.' },
+            { role: 'user', content: $('aiResult').value.slice(0, 4000) }] })
+        });
+        const text = res.ok ? (await res.json()).choices?.[0]?.message?.content?.trim() : '';
+        if (aiRun !== run) return;
+        if (!text) throw new Error('kosong');
+        out.textContent = cleanAi(text);
+      } catch (_) {
+        if (aiRun !== run) return;
+        out.textContent = ''; out.classList.add('hidden');
+        showToast('Cara baca gagal, coba lagi');
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    $('translateBtn').onclick = () => { $('langPick').classList.toggle('hidden'); placeAi(); };
 
     function setAiContent(text) {
       $('noteContent').value = text;
