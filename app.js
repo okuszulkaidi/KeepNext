@@ -282,9 +282,11 @@
       const footerH = 68;
       const H = headerTopH + titleBlockH + infoCardH + tableHeaderH + tableBodyH + summaryH + bottomRowH + footerH + 64;
 
+      const SCALE = 3; // HiDPI 3x agar super tajam di layar HP & saat dikirim via WA
       const c = document.createElement('canvas');
-      c.width = W; c.height = H;
+      c.width = W * SCALE; c.height = H * SCALE;
       const x = c.getContext('2d');
+      x.scale(SCALE, SCALE);
 
       const dateStr = ts => new Date(ts || Date.now()).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
       const latestTs = rows.at(-1).ts || Date.now();
