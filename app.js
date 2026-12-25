@@ -268,10 +268,19 @@
     async function makeReceipt(entry, payIdx) {
       const { rows, paid, total, left } = receiptData(entry, payIdx);
       if (!rows.length) return;
-      const W = 760, PAD = 48, recipient = getRecipient();
+      const W = 820, PAD = 48, recipient = getRecipient();
       const isLunas = left === 0 && total > 0;
-      const rowH = 50;
-      const H = 140 + 185 + 60 + rows.length * rowH + 150 + (isLunas ? 100 : 0) + (recipient ? 95 : 0) + 70;
+      const rowH = 48;
+
+      const headerTopH = 104;
+      const titleBlockH = 98;
+      const infoCardH = 112;
+      const tableHeaderH = 74;
+      const tableBodyH = rows.length * rowH;
+      const summaryH = 102;
+      const bottomRowH = 96;
+      const footerH = 68;
+      const H = headerTopH + titleBlockH + infoCardH + tableHeaderH + tableBodyH + summaryH + bottomRowH + footerH + 64;
 
       const c = document.createElement('canvas');
       c.width = W; c.height = H;
@@ -279,9 +288,10 @@
 
       const dateStr = ts => new Date(ts || Date.now()).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
       const latestTs = rows.at(-1).ts || Date.now();
-      const refNo = `KW-${new Date(latestTs).toISOString().slice(0, 10).replace(/-/g, '')}-${String(payIdx + 1).padStart(2, '0')}`;
+      const itemCode = ((entry.note || 'KN').replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || 'KN').toUpperCase();
+      const refNo = `INV/${new Date(latestTs).toISOString().slice(0, 10).replace(/-/g, '')}/${itemCode}-${String(payIdx + 1).padStart(3, '0')}`;
 
-      const roundRect = (rx, ry, rw, rh, r, fill, stroke) => {
+      const roundRect = (rx, ry, rw, rh, r, fill, stroke, lw = 1.5) => {
         x.beginPath();
         x.moveTo(rx + r, ry);
         x.arcTo(rx + rw, ry, rx + rw, ry + rh, r);
@@ -290,123 +300,180 @@
         x.arcTo(rx, ry, rx + rw, ry, r);
         x.closePath();
         if (fill) { x.fillStyle = fill; x.fill(); }
-        if (stroke) { x.strokeStyle = stroke; x.lineWidth = 2; x.stroke(); }
+        if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw; x.stroke(); }
       };
 
-      const text = (t, px, py, { size = 24, bold = false, color = '#0f172a', align = 'left', max } = {}) => {
+      const text = (t, px, py, { size = 20, bold = false, color = '#0f172a', align = 'left', max } = {}) => {
         x.font = `${bold ? '700 ' : '500 '}${size}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
         x.fillStyle = color;
         x.textAlign = align;
         x.fillText(String(t ?? ''), px, py, max);
       };
 
-      // Background kartu putih bersih dengan border luar tipis
-      x.fillStyle = '#f8fafc';
+      // Background kartu putih bersih
+      x.fillStyle = '#ffffff';
       x.fillRect(0, 0, W, H);
-      roundRect(16, 16, W - 32, H - 32, 28, '#ffffff', '#e2e8f0');
 
-      // Header Indigo Modern
-      x.save();
-      roundRect(16, 16, W - 32, 128, 28, '#4f46e5', null);
-      x.fillStyle = '#4f46e5';
-      x.fillRect(16, 100, W - 32, 44);
-      x.restore();
+      // Garis aksen teal tipis di bagian paling atas
+      x.fillStyle = '#0d9488';
+      x.fillRect(0, 0, W, 10);
 
-      text('KWITANSI PEMBAYARAN', PAD, 74, { size: 34, bold: true, color: '#ffffff' });
-      text(`Ref: ${refNo}`, PAD, 114, { size: 19, color: '#c7d2fe' });
-      text(dateStr(latestTs), W - PAD, 114, { size: 20, bold: true, color: '#e0e7ff', align: 'right' });
+      // Top Header: Ikon + "BUKTI PEMBAYARAN" di kiri, Badge status di kanan
+      roundRect(PAD, 36, 52, 52, 12, '#f8fafc', '#e2e8f0', 1.5);
+      // Ikon kwitansi minimalis di dalam kotak
+      x.strokeStyle = '#0f766e';
+      x.lineWidth = 2.2;
+      x.strokeRect(PAD + 15, 48, 22, 26);
+      x.beginPath();
+      x.moveTo(PAD + 19, 55); x.lineTo(PAD + 33, 55);
+      x.moveTo(PAD + 19, 61); x.lineTo(PAD + 33, 61);
+      x.moveTo(PAD + 19, 67); x.lineTo(PAD + 28, 67);
+      x.stroke();
 
-      let y = 188;
+      text('BUKTI PEMBAYARAN', PAD + 66, 58, { size: 17, bold: true, color: '#0f172a' });
+      text('Kwitansi Digital', PAD + 66, 78, { size: 14, color: '#64748b' });
 
-      // Info Pelanggan & Tagihan
-      roundRect(PAD, y, W - PAD * 2, 152, 18, '#f8fafc', '#e2e8f0');
-      const infoRows = [
-        ['Diterima dari', entry.name || '-'],
-        ['Keterangan', entry.note || '-'],
-        ['Total Tagihan', formatRupiah(total)]
-      ];
-      infoRows.forEach(([k, v], idx) => {
-        const iy = y + 42 + idx * 44;
-        text(k, PAD + 24, iy, { size: 21, color: '#64748b' });
-        text(v, W - PAD - 24, iy, { size: 23, bold: true, color: '#0f172a', align: 'right', max: W - PAD * 2 - 210 });
-      });
+      const badgeText = isLunas ? 'LUNAS' : 'BELUM LUNAS';
+      const badgeW = isLunas ? 104 : 138;
+      roundRect(W - PAD - badgeW, 44, badgeW, 34, 17, isLunas ? '#16a34a' : '#ea580c', null);
+      text(badgeText, W - PAD - badgeW / 2, 66, { size: 14, bold: true, color: '#ffffff', align: 'center' });
 
-      y += 196;
+      // Garis pemisah tipis
+      let y = 112;
+      x.strokeStyle = '#f1f5f9';
+      x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(PAD, y); x.lineTo(W - PAD, y); x.stroke();
 
-      // Header Tabel Riwayat Pembayaran
-      text('RIWAYAT PEMBAYARAN', PAD, y, { size: 18, bold: true, color: '#64748b' });
-      y += 20;
-      roundRect(PAD, y, W - PAD * 2, 44, 10, '#f1f5f9', null);
-      text('No.', PAD + 16, y + 29, { size: 18, bold: true, color: '#475569' });
-      text('Tanggal', PAD + 74, y + 29, { size: 18, bold: true, color: '#475569' });
-      text('Metode', PAD + 280, y + 29, { size: 18, bold: true, color: '#475569' });
-      text('Nominal', W - PAD - 16, y + 29, { size: 18, bold: true, color: '#475569', align: 'right' });
-      y += 50;
+      // Judul & Info Transaksi
+      y += 44;
+      text('KWITANSI PEMBAYARAN', PAD, y, { size: 32, bold: true, color: '#0f172a' });
+      y += 32;
+      text(`No. Transaksi: ${refNo}`, PAD, y, { size: 16, color: '#475569' });
+      text(`Tanggal: ${dateStr(latestTs)}`, W - PAD, y, { size: 16, bold: true, color: '#334155', align: 'right' });
+
+      // Info Card 2 Kolom: Pelanggan & Barang
+      y += 28;
+      const cardW = W - PAD * 2;
+      const midX = PAD + cardW / 2;
+      roundRect(PAD, y, cardW, infoCardH, 14, '#f8fafc', '#e2e8f0', 1.2);
+      x.strokeStyle = '#e2e8f0';
+      x.lineWidth = 1.2;
+      x.beginPath(); x.moveTo(midX, y + 18); x.lineTo(midX, y + infoCardH - 18); x.stroke();
+
+      text('PELANGGAN / PEMBAYAR:', PAD + 22, y + 30, { size: 12, bold: true, color: '#64748b' });
+      text(entry.name || '-', PAD + 22, y + 58, { size: 22, bold: true, color: '#0f172a', max: cardW / 2 - 36 });
+      text(`Status: ${isLunas ? 'Pembayaran Lunas' : 'Pembayaran Cicilan'}`, PAD + 22, y + 84, { size: 14, color: '#475569' });
+
+      text('BARANG / KETERANGAN:', midX + 22, y + 30, { size: 12, bold: true, color: '#64748b' });
+      text(entry.note || '-', midX + 22, y + 58, { size: 20, bold: true, color: '#0f172a', max: cardW / 2 - 36 });
+      text(`Harga Total: ${formatRupiah(total)}`, midX + 22, y + 84, { size: 14, bold: true, color: '#334155' });
+
+      // Section Header Riwayat Pembayaran
+      y += infoCardH + 34;
+      text('RIWAYAT PEMBAYARAN / CICILAN', W / 2, y, { size: 14, bold: true, color: '#475569', align: 'center' });
+      y += 18;
+
+      // Header Tabel 5 Kolom
+      x.strokeStyle = '#cbd5e1';
+      x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(PAD, y); x.lineTo(W - PAD, y); x.stroke();
+
+      const colNo = PAD + 14;
+      const colDate = PAD + 66;
+      const colMethod = PAD + 230;
+      const colStatus = PAD + 480;
+      const colAmount = W - PAD - 14;
+
+      text('No.', colNo, y + 26, { size: 14, bold: true, color: '#334155' });
+      text('Tanggal', colDate, y + 26, { size: 14, bold: true, color: '#334155' });
+      text('Metode', colMethod, y + 26, { size: 14, bold: true, color: '#334155' });
+      text('Status', colStatus, y + 26, { size: 14, bold: true, color: '#334155' });
+      text('Jumlah', colAmount, y + 26, { size: 14, bold: true, color: '#334155', align: 'right' });
+      y += 38;
+
+      x.strokeStyle = '#e2e8f0';
+      x.lineWidth = 1;
+      x.beginPath(); x.moveTo(PAD, y); x.lineTo(W - PAD, y); x.stroke();
 
       // Baris Riwayat
       rows.forEach((p, n) => {
         const isCurrent = p.i === payIdx;
         if (isCurrent) {
-          roundRect(PAD, y, W - PAD * 2, rowH - 4, 10, '#eef2ff', '#c7d2fe');
+          x.fillStyle = '#f8fafc';
+          x.fillRect(PAD, y + 1, cardW, rowH - 2);
         }
-        const how = [p.dp ? 'DP' : '', p.method === 'cash' ? 'Cash' : p.method ? 'Transfer' : '-'].filter(Boolean).join(' · ');
+        const howBase = p.method === 'cash' ? 'Cash' : p.method ? 'Transfer Bank' : '-';
+        const how = [p.dp ? 'DP' : '', howBase].filter(Boolean).join(' · ') + (isLunas && n === rows.length - 1 ? ' (Pelunasan)' : '');
         const ry = y + 30;
-        text(`${n + 1}`, PAD + 18, ry, { size: 20, bold: isCurrent, color: isCurrent ? '#4338ca' : '#334155' });
-        text(dateStr(p.ts), PAD + 74, ry, { size: 20, bold: isCurrent, color: isCurrent ? '#1e293b' : '#334155' });
-        text(how, PAD + 280, ry, { size: 19, color: isCurrent ? '#4338ca' : '#64748b', max: 180 });
-        text(formatRupiah(p.amount), W - PAD - 16, ry, { size: 21, bold: true, color: isCurrent ? '#312e81' : '#0f172a', align: 'right' });
+        text(`${n + 1}`, colNo + 4, ry, { size: 15, bold: isCurrent, color: '#334155' });
+        text(dateStr(p.ts), colDate, ry, { size: 15, bold: isCurrent, color: '#334155' });
+        text(how, colMethod, ry, { size: 15, color: '#334155', max: 235 });
+        text('Sukses', colStatus, ry, { size: 15, bold: true, color: '#16a34a' });
+        text(formatRupiah(p.amount), colAmount, ry, { size: 15, bold: isCurrent, color: '#0f172a', align: 'right' });
 
-        if (!isCurrent && n < rows.length - 1) {
-          x.strokeStyle = '#f1f5f9';
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.moveTo(PAD + 10, y + rowH - 2);
-          x.lineTo(W - PAD - 10, y + rowH - 2);
-          x.stroke();
-        }
         y += rowH;
+        x.strokeStyle = '#f1f5f9';
+        x.lineWidth = 1;
+        x.beginPath(); x.moveTo(PAD, y); x.lineTo(W - PAD, y); x.stroke();
       });
 
-      y += 22;
-
-      // Kotak Ringkasan Total & Sisa
-      roundRect(PAD, y, W - PAD * 2, 114, 18, isLunas ? '#ecfdf5' : '#f8fafc', isLunas ? '#a7f3d0' : '#cbd5e1');
-      text('Total Sudah Dibayar', PAD + 24, y + 44, { size: 22, color: '#475569' });
-      text(formatRupiah(paid), W - PAD - 24, y + 44, { size: 25, bold: true, color: '#059669', align: 'right' });
-
-      x.strokeStyle = isLunas ? '#a7f3d0' : '#e2e8f0';
-      x.lineWidth = 1.5;
+      // Kotak Ringkasan 3 Kolom
+      y += 24;
+      const sumW = cardW / 3;
+      roundRect(PAD, y, cardW, summaryH, 14, '#f8fafc', '#e2e8f0', 1.2);
+      x.strokeStyle = '#e2e8f0';
+      x.lineWidth = 1.2;
       x.beginPath();
-      x.moveTo(PAD + 24, y + 60);
-      x.lineTo(W - PAD - 24, y + 60);
+      x.moveTo(PAD + sumW, y + 18); x.lineTo(PAD + sumW, y + summaryH - 18);
+      x.moveTo(PAD + sumW * 2, y + 18); x.lineTo(PAD + sumW * 2, y + summaryH - 18);
       x.stroke();
 
-      text('Sisa Tagihan', PAD + 24, y + 93, { size: 23, bold: true, color: '#0f172a' });
-      text(formatRupiah(left), W - PAD - 24, y + 93, { size: 27, bold: true, color: isLunas ? '#059669' : '#e11d48', align: 'right' });
+      text('Total Harga', PAD + 20, y + 34, { size: 13, color: '#64748b' });
+      text(formatRupiah(total), PAD + 20, y + 68, { size: 22, bold: true, color: '#0f172a', max: sumW - 30 });
 
-      y += 140;
+      text(`Total Sudah Dibayar (${rows.length}x Bayar)`, PAD + sumW + 20, y + 34, { size: 13, color: '#64748b', max: sumW - 30 });
+      text(formatRupiah(paid), PAD + sumW + 20, y + 68, { size: 22, bold: true, color: isLunas ? '#16a34a' : '#0f172a', max: sumW - 30 });
 
-      // Stempel LUNAS
-      if (isLunas) {
-        roundRect(W / 2 - 120, y, 240, 68, 16, '#ffffff', '#059669');
-        x.strokeStyle = '#059669';
-        x.lineWidth = 4;
-        x.strokeRect(W / 2 - 112, y + 8, 224, 52);
-        text('L U N A S', W / 2, y + 46, { size: 34, bold: true, color: '#059669', align: 'center' });
-        y += 96;
-      }
+      text(isLunas ? 'Sisa Tagihan (Lunas)' : 'Sisa Tagihan (Belum Lunas)', PAD + sumW * 2 + 20, y + 34, { size: 13, color: '#64748b', max: sumW - 30 });
+      text(formatRupiah(left), PAD + sumW * 2 + 20, y + 68, { size: 22, bold: true, color: isLunas ? '#16a34a' : '#dc2626', max: sumW - 30 });
 
-      // Area Penerima
+      // Baris Bawah: Barcode dekoratif di kiri, Penerima di kanan
+      y += summaryH + 28;
+      // Barcode
+      const bcX = PAD;
+      const bcBars = [3,1,2,4,1,2,1,3,2,1,4,2,1,3,1,2,3,1,2,4,1,2,1,3,2];
+      let bx = bcX;
+      x.fillStyle = '#0f172a';
+      bcBars.forEach((bw, idx) => {
+        if (idx % 2 === 0) x.fillRect(bx, y + 2, bw * 1.8, 34);
+        bx += bw * 1.8 + 2.2;
+      });
+      text('Pindai untuk verifikasi digital', bcX, y + 52, { size: 12, color: '#64748b' });
+      text('Sistem Pencatatan Transaksi', bcX, y + 68, { size: 12, color: '#94a3b8' });
+
       if (recipient) {
-        y += 18;
-        text('Penerima,', W - PAD - 10, y, { size: 20, color: '#64748b', align: 'right' });
-        y += 42;
-        text(recipient, W - PAD - 10, y, { size: 26, bold: true, color: '#0f172a', align: 'right', max: 380 });
-        y += 28;
+        text('Penerima Pembayaran:', W - PAD, y + 22, { size: 13, color: '#64748b', align: 'right' });
+        text(recipient, W - PAD, y + 52, { size: 22, bold: true, color: '#0f172a', align: 'right', max: 320 });
       }
 
       // Footer
-      text('Bukti pembayaran digital · KeepNext', W / 2, H - 36, { size: 17, color: '#94a3b8', align: 'center' });
+      const footerY = H - 28;
+      roundRect(PAD, footerY - 26, cardW, 38, 10, '#f8fafc', null);
+      text('Terima kasih atas pembayaran Anda. Kwitansi ini diterbitkan secara digital dan sah sebagai bukti pembayaran.', W / 2, footerY - 2, { size: 12, color: '#64748b', align: 'center', max: cardW - 24 });
+
+      // Stempel LUNAS merah miring memenuhi tengah kwitansi (semi-transparan agar tulisan tetap terbaca)
+      if (isLunas) {
+        x.save();
+        x.translate(W / 2, H / 2 - 10);
+        x.rotate(-0.34); // sekitar -19.5 derajat
+        x.globalAlpha = 0.72;
+        const sw = 540, sh = 190;
+        roundRect(-sw / 2, -sh / 2, sw, sh, 20, null, '#dc2626', 10);
+        roundRect(-sw / 2 + 16, -sh / 2 + 16, sw - 32, sh - 32, 12, null, '#dc2626', 4);
+        text('LUNAS', 0, 22, { size: 112, bold: true, color: '#dc2626', align: 'center' });
+        text('PAID · VALID', 0, 68, { size: 32, bold: true, color: '#dc2626', align: 'center' });
+        x.restore();
+      }
 
       const blob = await new Promise(res => c.toBlob(res, 'image/png'));
       if (!blob) return showToast('Gagal membuat kwitansi');
