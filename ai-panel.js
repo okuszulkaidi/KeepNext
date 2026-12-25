@@ -1,4 +1,4 @@
-// ai-panel.js — Modul AI KeepNext (Speed-Dial Guided Analysis - Simple 1-Box)
+// ai-panel.js — Modul AI KeepNext (Chat-First Full-Screen + Min Choi Deep Dive)
 
 const cleanAi = (t = '') =>
   t.split('```')
@@ -10,125 +10,22 @@ const cleanAi = (t = '') =>
     .join('```')
     .trim();
 
-export const GUIDED_AI_TOPICS = {
-  keputusan: {
-    id: 'keputusan',
-    title: 'Ambil Keputusan',
-    subtitle: 'Bingung milih A atau B',
-    placeholder: 'Ceritain singkat lagi bingung mutusin apa & pilihannya apa aja...',
-    chips: [],
-    systemPrompt: `Kamu adalah pengambil keputusan yang objektif dan tajam.
-DILARANG bilang "semua tergantung kamu" atau "ada plus minusnya".
-Wajib pilih 1 opsi paling logis. Jawab dalam teks polos TANPA tanda ** atau #.
-Jawab singkat dan tegas dalam 3 poin:
-1. Rekomendasi Utama: (Tunjuk pilihan terbaik + 1 kalimat alasan logis)
-2. Titik Rawan: (Apa yang mungkin salah hitung/terlalu ditakuti)
-3. Langkah Uji Coba: (1–3 langkah kecil low-risk minggu ini sebelum komit 100%)
-Jika ada info krusial yang kurang, tambahkan 1 baris pertanyaan singkat di paling bawah.`,
-    actions: [
-      { id: 'save_note', label: 'Simpan Jadi Catatan' },
-      { id: 'copy', label: 'Salin' },
-      { id: 'make_checklist', label: 'Buat Checklist' }
-    ]
-  },
-
-  legain: {
-    id: 'legain',
-    title: 'Lega-in Kepala',
-    subtitle: 'Lagi overthinking / mumet',
-    placeholder: 'Tumpahin aja yang lagi bikin pikiran penuh atau kesel...',
-    chips: [],
-    systemPrompt: `Kamu adalah penyaring logika, bukan motivator.
-DILARANG pakai kalimat klise seperti "tetap semangat" atau "tarik napas dalam-dalam".
-Jawab dalam teks polos TANPA tanda ** atau #.
-Jawab singkat dan membumi dalam 3 poin:
-1. Fakta vs Drama: (1 kalimat bedain fakta nyata vs ketakutan di kepala)
-2. Buang dari Kepala: (Hal di luar kontrol yang harus berhenti dipikirin)
-3. 1 Tindakan Fisik: (1 aksi nyata yang bisa selesai dalam 10–15 menit ke depan)`,
-    actions: [
-      { id: 'save_note', label: 'Simpan Jadi Catatan' },
-      { id: 'copy', label: 'Salin' },
-      { id: 'make_checklist', label: 'Buat Checklist' }
-    ]
-  },
-
-  ide: {
-    id: 'ide',
-    title: 'Bedah Ide',
-    subtitle: 'Cek rencana masuk akal nggak',
-    placeholder: 'Tulis ide/rencana kamu, buat apa, dan kendalanya...',
-    chips: [],
-    systemPrompt: `Kamu adalah kritikus jujur dan mentor bisnis praktis.
-DILARANG memuji ide di awal. Langsung cari celah kegagalan.
-Jawab dalam teks polos TANPA tanda ** atau #.
-Jawab singkat dalam 3 poin:
-1. Celah Terbesar: (1–2 alasan paling realistis kenapa ini bisa gagal)
-2. Validasi Cepat: (Langkah tes 1–3 hari tanpa keluar banyak uang/tenaga)
-3. Perbaikan Inti: (1 ubahan kecil biar ide ini jauh lebih kuat)`,
-    actions: [
-      { id: 'save_note', label: 'Simpan Jadi Catatan' },
-      { id: 'copy', label: 'Salin' },
-      { id: 'make_checklist', label: 'Buat Checklist' }
-    ]
-  },
-
-  evaluasi: {
-    id: 'evaluasi',
-    title: 'Evaluasi Hari Ini',
-    subtitle: 'Cek apa yang kelar & meleset',
-    placeholder: 'Apa yang kelar hari ini, apa yang molor, dan target besok...',
-    chips: [],
-    systemPrompt: `Kamu adalah pelatih performa no-BS.
-Jangan cuma mengulang jawaban user. Cari akar masalahnya.
-Jawab dalam teks polos TANPA tanda ** atau #.
-Jawab singkat dalam 3 poin:
-1. Pola Masalah: (Akar penyebab kenapa hari ini meleset)
-2. Satu Perbaikan Sistem: (1 aturan kecil untuk besok biar nggak keulang)
-3. Fokus Besok: (1–2 prioritas utama yang wajib kelar sebelum jam makan siang)`,
-    actions: [
-      { id: 'save_note', label: 'Simpan Jadi Catatan' },
-      { id: 'copy', label: 'Salin' },
-      { id: 'make_checklist', label: 'Buat Checklist' }
-    ]
-  },
-
-  duit: {
-    id: 'duit',
-    title: 'Cek Duit',
-    subtitle: 'Beli sekarang atau tahan?',
-    placeholder: 'Mau beli apa, harganya berapa, dan kondisi duit sekarang...',
-    chips: [],
-    systemPrompt: `Kamu adalah penasihat keuangan realistis tanpa teori klise.
-Langsung kasih vonis di awal: BELI SEKARANG, TUNDA 7 HARI, atau SKIP.
-Jawab dalam teks polos TANPA tanda ** atau #.
-Lanjutkan singkat dalam 2 poin:
-1. Alasan Hitungan: (Dampak nyata ke kondisi uang user sekarang)
-2. Alternatif / Syarat Beli: (Kapan waktu yang aman atau opsi lebih hemat)`,
-    actions: [
-      { id: 'save_note', label: 'Simpan Jadi Catatan' },
-      { id: 'copy', label: 'Salin' }
-    ]
-  },
-
-  chat: {
-    id: 'chat',
-    title: 'Balas Chat Sulit',
-    subtitle: 'Nagih, nolak, atau negosiasi',
-    placeholder: 'Contoh: Nagih hutang ke teman dekat, minta balikin minggu ini karena butuh...',
-    chips: ['Sopan', 'Tegas', 'Santai'],
-    systemPrompt: `Buatkan HANYA teks pesan siap kirim (copy-paste ke WhatsApp) tanpa penjelasan panjang di awal/akhir dan TANPA tanda ** atau #.
-Sertakan tepat 1 versi terbaik yang tidak bertele-tele, tidak terlihat lemah, tapi tetap enak dibaca lawan bicara.`,
-    actions: [
-      { id: 'save_note', label: 'Simpan Jadi Catatan' },
-      { id: 'copy', label: 'Salin' },
-      { id: 'rewrite_shorter', label: 'Bikin Lebih Singkat' },
-      { id: 'rewrite_firmer', label: 'Bikin Lebih Tegas' }
-    ]
-  }
-};
-
 const GROQ_KEY_STORAGE = 'keepnext_groq_key';
 const AI_BIG_MODEL = 'openai/gpt-oss-120b';
+
+const DEFAULT_SYSTEM_PROMPT = `Kamu adalah asisten AI di dalam aplikasi catatan pribadi KeepNext.
+Jawab dengan bahasa Indonesia yang natural, tajam, langsung ke inti, dan praktis.
+DILARANG memakai format markdown bintang ganda (**), pagar heading (#), atau kalimat basa-basi yang tidak perlu.
+Jawab secukupnya dengan paragraf pendek atau poin angka sederhana yang enak dibaca di layar HP.`;
+
+const MIN_CHOI_SYSTEM_PROMPT = `Kamu sekarang berperan dengan gaya analisis ala Min Choi: sangat tajam, no-BS, langsung membongkar akar masalah, jujur, dan strategis.
+DILARANG memuji, basa-basi, atau memberi saran klise/motivasi murahan.
+DILARANG memakai tanda markdown ** atau #.
+Bedah percakapan/topik sebelumnya secara mendalam dan tajam dalam struktur ringkas berikut:
+1. Akar Masalah Sebenarnya: (Bongkar apa yang sebenarnya terjadi di balik permukaan, bukan sekadar gejala)
+2. Asumsi / Titik Buta: (Celah logika, bias, atau hal yang selama ini dihindari/salah hitung)
+3. Realita & Konsekuensi: (Apa yang akan terjadi jika pola ini dibiarkan vs jika diubah)
+4. Langkah Tajam Selanjutnya: (1-3 aksi paling berdampak dan realistis yang bisa langsung dieksekusi sekarang)`;
 
 export function getGroqKey() {
   try {
@@ -139,9 +36,17 @@ export function getGroqKey() {
   }
 }
 
-export async function callGroq(systemPrompt, userPrompt) {
+export async function callGroq(systemPrompt, userPrompt, historyMessages = []) {
   const apiKey = getGroqKey();
   if (!apiKey) throw new Error('Kunci Groq belum diisi di menu samping.');
+
+  const messages = [{ role: 'system', content: systemPrompt }];
+  if (Array.isArray(historyMessages) && historyMessages.length > 0) {
+    messages.push(...historyMessages);
+  }
+  if (userPrompt) {
+    messages.push({ role: 'user', content: userPrompt });
+  }
 
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
@@ -153,10 +58,7 @@ export async function callGroq(systemPrompt, userPrompt) {
       model: AI_BIG_MODEL,
       reasoning_effort: 'medium',
       max_completion_tokens: 2000,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt }
-      ]
+      messages
     })
   });
 
@@ -179,164 +81,141 @@ export async function callGroq(systemPrompt, userPrompt) {
 export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
   // Tidak menimpa saveGroqKeyBtn.onclick milik app.js agar validasi gsk_ & placeholder tetap utuh.
 
-  // Modal Guided AI untuk Speed-Dial (+)
   if (!$('guidedAiModal')) {
     const modal = document.createElement('div');
     modal.id = 'guidedAiModal';
-    modal.className = 'fixed inset-0 z-[68] hidden items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm p-0 sm:p-4';
+    modal.className = 'fixed inset-0 z-[68] hidden flex-col bg-white dark:bg-oled text-slate-800 dark:text-slate-100';
     modal.innerHTML = `
-      <div class="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-oledCard text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-        <div class="flex items-center justify-between px-4 py-3 border-b border-black/5 dark:border-white/5">
-          <div class="flex items-center gap-2">
-            <button id="guidedBackBtn" type="button" class="hidden px-2 py-1 rounded-lg bg-black/5 dark:bg-white/10 text-xs font-semibold">←</button>
-            <h3 id="guidedTitle" class="text-sm font-bold">Pilih Analisis AI</h3>
+      <header class="flex items-center justify-between px-4 py-3 border-b border-black/5 dark:border-white/10 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">AI</span>
+          <div>
+            <h3 class="text-sm font-bold leading-tight">Tanya AI</h3>
+            <p class="text-[11px] opacity-60 leading-tight">Ketik bebas · Bahas lebih dalam ala Min Choi</p>
           </div>
-          <button id="guidedCloseBtn" type="button" class="p-1.5 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-sm">✕</button>
         </div>
-        <div id="guidedBody" class="p-4 overflow-y-auto flex-1 space-y-3"></div>
-      </div>
+        <div class="flex items-center gap-1.5">
+          <button id="aiResetChatBtn" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 transition">Baru</button>
+          <button id="guidedCloseBtn" type="button" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 text-base transition">✕</button>
+        </div>
+      </header>
+
+      <main id="aiChatScroll" class="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div id="aiChatEmpty" class="h-full flex flex-col items-center justify-center text-center px-6 py-12 opacity-65">
+          <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl font-bold mb-3">✦</div>
+          <p class="text-sm font-semibold">Ada yang lagi dipikirin?</p>
+          <p class="text-xs mt-1 leading-relaxed">Tumpahin masalah, rencana, atau tempel chat yang mau dibalas. Nanti tinggal pilih Simpan, Salin, atau Bahas lebih dalam.</p>
+        </div>
+        <div id="aiChatList" class="space-y-4 hidden"></div>
+      </main>
+
+      <footer class="px-3 py-3 border-t border-black/5 dark:border-white/10 bg-white dark:bg-oled shrink-0">
+        <form id="aiChatForm" class="flex items-end gap-2">
+          <textarea id="aiChatInput" rows="1" placeholder="Tulis apa saja di sini..."
+            class="flex-1 max-h-36 rounded-2xl bg-slate-100 dark:bg-slate-800/90 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500 resize-none leading-relaxed"></textarea>
+          <button id="aiChatSendBtn" type="submit"
+            class="h-11 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-bold shrink-0 transition active:scale-95">
+            Kirim
+          </button>
+        </form>
+      </footer>
     `;
     document.body.appendChild(modal);
   }
 
-  const gModal = $('guidedAiModal');
-  const gBody = $('guidedBody');
-  const gTitle = $('guidedTitle');
-  const gBack = $('guidedBackBtn');
-  let lastResult = '';
-  let selectedChip = '';
+  const modal = $('guidedAiModal');
+  const closeBtn = $('guidedCloseBtn');
+  const resetBtn = $('aiResetChatBtn');
+  const scrollArea = $('aiChatScroll');
+  const emptyState = $('aiChatEmpty');
+  const chatList = $('aiChatList');
+  const chatForm = $('aiChatForm');
+  const chatInput = $('aiChatInput');
+  const sendBtn = $('aiChatSendBtn');
 
-  const closeGuided = () => {
-    gModal.classList.add('hidden');
-    gModal.classList.remove('flex');
+  let conversation = []; // [{ role: 'user'|'assistant', content: string, isDeep?: boolean }]
+  let isBusy = false;
+
+  const autoResize = () => {
+    chatInput.style.height = 'auto';
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 144) + 'px';
   };
-  $('guidedCloseBtn').onclick = closeGuided;
-  gModal.onclick = (e) => { if (e.target === gModal) closeGuided(); };
-  gBack.onclick = () => openGuidedMenu();
+  chatInput.addEventListener('input', autoResize);
 
-  function openGuidedMenu() {
-    gTitle.textContent = 'Pilih Analisis AI';
-    gBack.classList.add('hidden');
-    gBody.innerHTML = `<div class="grid grid-cols-2 gap-2.5">${
-      Object.values(GUIDED_AI_TOPICS).map(t => `
-        <button type="button" data-gtopic="${t.id}" class="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-white/[0.03] hover:border-indigo-500 text-left transition active:scale-[0.98]">
-          <div class="font-bold text-sm leading-snug">${t.title}</div>
-          <div class="text-[11px] opacity-65 mt-1 leading-snug">${t.subtitle}</div>
-        </button>
-      `).join('')
-    }</div>`;
-    gBody.querySelectorAll('[data-gtopic]').forEach(btn => {
-      btn.onclick = () => openGuidedForm(btn.dataset.gtopic);
+  const scrollToBottom = () => {
+    requestAnimationFrame(() => {
+      scrollArea.scrollTop = scrollArea.scrollHeight;
     });
-    gModal.classList.remove('hidden');
-    gModal.classList.add('flex');
+  };
+
+  const openChat = () => {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    setTimeout(() => chatInput?.focus(), 100);
+  };
+
+  const closeChat = () => {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  closeBtn.onclick = closeChat;
+
+  resetBtn.onclick = () => {
+    if (isBusy) return;
+    conversation = [];
+    chatList.innerHTML = '';
+    chatList.classList.add('hidden');
+    emptyState.classList.remove('hidden');
+    chatInput.value = '';
+    autoResize();
+    chatInput.focus();
+  };
+
+  function createBubbleUser(text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'flex justify-end';
+    const bubble = document.createElement('div');
+    bubble.className = 'max-w-[85%] rounded-2xl rounded-tr-sm bg-indigo-600 text-white px-4 py-2.5 text-sm whitespace-pre-wrap leading-relaxed select-text';
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    return wrap;
   }
 
-  function openGuidedForm(topicId) {
-    const topic = GUIDED_AI_TOPICS[topicId];
-    selectedChip = '';
-    gTitle.textContent = topic.title;
-    gBack.classList.remove('hidden');
+  function createBubbleAssistant(text, isDeep = false) {
+    const wrap = document.createElement('div');
+    wrap.className = 'flex flex-col items-start gap-2';
 
-    const chipsHtml = (topic.chips && topic.chips.length > 0)
-      ? `<div id="guidedChips" class="flex flex-wrap gap-2">
-          ${topic.chips.map(c => `
-            <button type="button" data-chip="${c}" class="px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 transition active:scale-95">
-              ${c}
-            </button>
-          `).join('')}
-        </div>`
-      : '';
+    const bubble = document.createElement('div');
+    bubble.className = isDeep
+      ? 'w-full rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/90 border-l-4 border-indigo-600 px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed select-text'
+      : 'w-full rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/90 px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed select-text';
 
-    gBody.innerHTML = `
-      <form id="guidedForm" class="space-y-3">
-        <textarea id="guidedInput" rows="4" placeholder="${topic.placeholder}"
-          class="w-full rounded-2xl bg-slate-100 dark:bg-slate-800 px-3.5 py-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500 resize-none leading-relaxed"></textarea>
-        ${chipsHtml}
-        <button id="guidedSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition active:scale-[0.98]">
-          Analisis Sekarang
-        </button>
-      </form>
-      <div id="guidedResultBox" class="hidden space-y-2.5 pt-3 border-t border-black/10 dark:border-white/10"></div>
-    `;
-
-    // Toggle opsional chip
-    gBody.querySelectorAll('[data-chip]').forEach(btn => {
-      btn.onclick = () => {
-        const val = btn.dataset.chip;
-        selectedChip = selectedChip === val ? '' : val;
-        gBody.querySelectorAll('[data-chip]').forEach(b => {
-          const active = b.dataset.chip === selectedChip;
-          b.className = active
-            ? 'px-3 py-1.5 rounded-full text-xs font-semibold border border-indigo-600 bg-indigo-600 text-white transition active:scale-95'
-            : 'px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 transition active:scale-95';
-        });
-      };
-    });
-
-    $('guidedForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const rawText = $('guidedInput').value.trim();
-      if (!rawText) return showToast('Tulis ceritanya dulu singkat');
-
-      const userPrompt = selectedChip
-        ? `Nada/gaya yang diinginkan: ${selectedChip}\n\n${rawText}`
-        : rawText;
-
-      const btn = $('guidedSubmitBtn');
-      btn.disabled = true;
-      btn.textContent = 'Menganalisis...';
-      try {
-        lastResult = await callGroq(topic.systemPrompt, userPrompt);
-        renderGuidedResult(topic, lastResult);
-      } catch (err) {
-        showToast(err.message || 'Gagal menghubungi AI');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Analisis Ulang';
-      }
-    };
-
-    setTimeout(() => $('guidedInput')?.focus(), 80);
-  }
-
-  function renderGuidedResult(topic, text) {
-    const box = $('guidedResultBox');
-    box.classList.remove('hidden');
-    box.innerHTML = `
-      <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800/90 text-sm whitespace-pre-wrap leading-relaxed select-text"></div>
-      <div class="flex flex-wrap gap-2">${
-        topic.actions.map(a => `
-          <button type="button" data-gact="${a.id}" class="px-3 py-2 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition active:scale-95">
-            ${a.label}
-          </button>
-        `).join('')
-      }</div>
-    `;
-    box.firstElementChild.textContent = text;
-    box.querySelectorAll('[data-gact]').forEach(btn => {
-      const action = topic.actions.find(a => a.id === btn.dataset.gact);
-      btn.onclick = () => handleGuidedAction(action, topic);
-    });
-  }
-
-  async function handleGuidedAction(action, topic) {
-    if (action.id === 'copy' || action.id === 'copy_clean') {
-      try {
-        await navigator.clipboard.writeText(lastResult);
-        showToast('Tersalin ke clipboard!');
-      } catch (_) {
-        showToast('Gagal menyalin');
-      }
-      return;
+    if (isDeep) {
+      const badge = document.createElement('div');
+      badge.className = 'text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mb-1.5 uppercase tracking-wide';
+      badge.textContent = 'Analisis Mendalam · ala Min Choi';
+      bubble.appendChild(badge);
     }
 
-    if (action.id === 'save_note') {
-      // Judul & tag dikosongkan supaya fitur autoMeta otomatis di app.js yang buatkan saat catatan ditutup
-      closeGuided();
+    const body = document.createElement('div');
+    body.textContent = text;
+    bubble.appendChild(body);
+    wrap.appendChild(bubble);
+
+    // 3 Tombol aksi cepat wajib di bawah setiap jawaban AI
+    const actions = document.createElement('div');
+    actions.className = 'flex flex-wrap gap-2';
+
+    const btnSave = document.createElement('button');
+    btnSave.type = 'button';
+    btnSave.className = 'px-3 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-semibold transition active:scale-95';
+    btnSave.textContent = 'Simpan';
+    btnSave.onclick = () => {
+      closeChat();
       openNoteModal({
         title: '',
-        content: lastResult,
+        content: text,
         color: 'default',
         tags: [],
         images: [],
@@ -347,57 +226,119 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
         type: 'text',
         history: []
       });
-      return;
-    }
+    };
 
-    if (action.id === 'make_checklist') {
-      const lines = lastResult
-        .split('\n')
-        .map(l => l.replace(/^[\d\-\*\.\s]+/, '').trim())
-        .filter(l => l.length > 5)
-        .slice(0, 5)
-        .map(l => `- [ ] ${l}`)
-        .join('\n');
-      closeGuided();
-      openNoteModal({
-        title: '',
-        content: lines || '- [ ] ',
-        color: 'default',
-        tags: [],
-        images: [],
-        isPinned: false,
-        isLocked: false,
-        isArchived: false,
-        isTrashed: false,
-        type: 'checklist',
-        history: []
-      });
-      return;
-    }
-
-    if (action.id === 'rewrite_shorter' || action.id === 'rewrite_firmer') {
-      const mode = action.id === 'rewrite_shorter'
-        ? 'lebih singkat dan padat'
-        : 'lebih tegas tapi tetap sopan';
+    const btnCopy = document.createElement('button');
+    btnCopy.type = 'button';
+    btnCopy.className = 'px-3 py-1.5 rounded-xl bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-xs font-semibold transition active:scale-95';
+    btnCopy.textContent = 'Salin';
+    btnCopy.onclick = async () => {
       try {
-        showToast('Menulis ulang...');
-        lastResult = await callGroq(
-          `Tulis ulang pesan berikut agar ${mode}. Berikan teks pesannya saja tanpa tanda ** atau #.`,
-          lastResult
-        );
-        renderGuidedResult(topic, lastResult);
-      } catch (err) {
-        showToast(err.message || 'Gagal menulis ulang');
+        await navigator.clipboard.writeText(text);
+        showToast('Tersalin ke clipboard!');
+      } catch (_) {
+        showToast('Gagal menyalin');
       }
+    };
+
+    const btnDeep = document.createElement('button');
+    btnDeep.type = 'button';
+    btnDeep.className = 'px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-semibold transition active:scale-95';
+    btnDeep.textContent = 'Bahas lebih dalam (Min Choi)';
+    btnDeep.onclick = () => runMinChoiDeepDive(text, btnDeep);
+
+    actions.appendChild(btnSave);
+    actions.appendChild(btnCopy);
+    actions.appendChild(btnDeep);
+    wrap.appendChild(actions);
+
+    return wrap;
+  }
+
+  function appendLoading(label = 'Mengetik...') {
+    const wrap = document.createElement('div');
+    wrap.className = 'flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/70 text-xs opacity-75 w-fit';
+    wrap.textContent = label;
+    chatList.appendChild(wrap);
+    scrollToBottom();
+    return wrap;
+  }
+
+  function setBusy(state) {
+    isBusy = state;
+    sendBtn.disabled = state;
+    sendBtn.textContent = state ? '...' : 'Kirim';
+  }
+
+  async function runMinChoiDeepDive(targetText, triggerBtn) {
+    if (isBusy) return;
+    setBusy(true);
+    if (triggerBtn) triggerBtn.disabled = true;
+    const loader = appendLoading('Membedah ala Min Choi...');
+
+    try {
+      const historyForApi = conversation.map(m => ({ role: m.role, content: m.content }));
+      const deepPrompt = `Bedah lebih dalam topik dan jawaban terakhir ini dengan gaya Min Choi (tajam, no-BS, bongkar akar masalah & titik buta):
+
+"${targetText}"`;
+      const reply = await callGroq(MIN_CHOI_SYSTEM_PROMPT, deepPrompt, historyForApi);
+      loader.remove();
+
+      conversation.push({ role: 'user', content: 'Bahas lebih dalam ala Min Choi.' });
+      conversation.push({ role: 'assistant', content: reply, isDeep: true });
+
+      chatList.appendChild(createBubbleAssistant(reply, true));
+      scrollToBottom();
+    } catch (err) {
+      loader.remove();
+      showToast(err.message || 'Gagal membedah jawaban');
+    } finally {
+      setBusy(false);
+      if (triggerBtn) triggerBtn.disabled = false;
     }
   }
+
+  chatForm.onsubmit = async (e) => {
+    e.preventDefault();
+    if (isBusy) return;
+    const text = chatInput.value.trim();
+    if (!text) return;
+
+    emptyState.classList.add('hidden');
+    chatList.classList.remove('hidden');
+
+    chatList.appendChild(createBubbleUser(text));
+    chatInput.value = '';
+    autoResize();
+    scrollToBottom();
+
+    const historyForApi = conversation.map(m => ({ role: m.role, content: m.content }));
+    conversation.push({ role: 'user', content: text });
+
+    setBusy(true);
+    const loader = appendLoading('Menganalisis...');
+    try {
+      const reply = await callGroq(DEFAULT_SYSTEM_PROMPT, text, historyForApi);
+      loader.remove();
+      conversation.push({ role: 'assistant', content: reply });
+      chatList.appendChild(createBubbleAssistant(reply, false));
+      scrollToBottom();
+    } catch (err) {
+      loader.remove();
+      conversation.pop();
+      showToast(err.message || 'Gagal menghubungi AI');
+    } finally {
+      setBusy(false);
+      chatInput.focus();
+    }
+  };
 
   // Sambungkan tombol AI di Speed-Dial (+)
   const fabAiBtn = $('fabAiBtn');
   if (fabAiBtn) {
     fabAiBtn.onclick = () => {
       toggleFabMenu(false);
-      openGuidedMenu();
+      openChat();
     };
   }
 }
