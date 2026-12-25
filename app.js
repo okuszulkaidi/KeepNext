@@ -439,10 +439,8 @@
       text(isLunas ? 'Sisa Tagihan (Lunas)' : 'Sisa Tagihan (Belum Lunas)', PAD + sumW * 2 + 20, y + 34, { size: 13, color: '#64748b', max: sumW - 30 });
       text(formatRupiah(left), PAD + sumW * 2 + 20, y + 68, { size: 22, bold: true, color: isLunas ? '#16a34a' : '#dc2626', max: sumW - 30 });
 
-      // Baris Bawah: Keterangan sistem di kiri, Penerima di kanan
+      // Baris Bawah: Penerima di kanan
       y += summaryH + 28;
-      text('Sistem Pencatatan Transaksi', PAD, y + 38, { size: 12, color: '#94a3b8' });
-
       if (recipient) {
         text('Penerima Pembayaran:', W - PAD, y + 22, { size: 13, color: '#64748b', align: 'right' });
         text(recipient, W - PAD, y + 52, { size: 22, bold: true, color: '#0f172a', align: 'right', max: 320 });
