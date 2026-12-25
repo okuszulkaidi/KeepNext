@@ -1,9 +1,11 @@
-const CACHE_NAME = 'keepnext-v29';
+const CACHE_NAME = 'keepnext-v30';
 
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './app.js',
+  './ai-panel.js',
+  './receipt.js',
   './style.css',
   './tailwind-config.js',
   './manifest.json',
@@ -127,7 +129,7 @@ self.addEventListener('fetch', (event) => {
             (await cache.match(req, { ignoreSearch: true }));
           if (match) return match;
           return new Response(
-            '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;background:#0a0a0c;color:#fff;"><h2>Mode Offline</h2><p>Buka KeepNext saat ada sinyal sekali lagi agar cache v21 tersimpan penuh.</p></body></html>',
+            '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;background:#0a0a0c;color:#fff;"><h2>Mode Offline</h2><p>Buka KeepNext saat ada sinyal sekali lagi agar aplikasi tersimpan penuh.</p></body></html>',
             { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
           );
         })
