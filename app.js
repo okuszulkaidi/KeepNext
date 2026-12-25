@@ -439,19 +439,9 @@
       text(isLunas ? 'Sisa Tagihan (Lunas)' : 'Sisa Tagihan (Belum Lunas)', PAD + sumW * 2 + 20, y + 34, { size: 13, color: '#64748b', max: sumW - 30 });
       text(formatRupiah(left), PAD + sumW * 2 + 20, y + 68, { size: 22, bold: true, color: isLunas ? '#16a34a' : '#dc2626', max: sumW - 30 });
 
-      // Baris Bawah: Barcode dekoratif di kiri, Penerima di kanan
+      // Baris Bawah: Keterangan sistem di kiri, Penerima di kanan
       y += summaryH + 28;
-      // Barcode
-      const bcX = PAD;
-      const bcBars = [3,1,2,4,1,2,1,3,2,1,4,2,1,3,1,2,3,1,2,4,1,2,1,3,2];
-      let bx = bcX;
-      x.fillStyle = '#0f172a';
-      bcBars.forEach((bw, idx) => {
-        if (idx % 2 === 0) x.fillRect(bx, y + 2, bw * 1.8, 34);
-        bx += bw * 1.8 + 2.2;
-      });
-      text('Pindai untuk verifikasi digital', bcX, y + 52, { size: 12, color: '#64748b' });
-      text('Sistem Pencatatan Transaksi', bcX, y + 68, { size: 12, color: '#94a3b8' });
+      text('Sistem Pencatatan Transaksi', PAD, y + 38, { size: 12, color: '#94a3b8' });
 
       if (recipient) {
         text('Penerima Pembayaran:', W - PAD, y + 22, { size: 13, color: '#64748b', align: 'right' });
