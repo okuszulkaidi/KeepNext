@@ -1,4 +1,4 @@
-// ai-panel.js — Modul AI KeepNext (Chat-First Full-Screen + Min Choi Deep Dive)
+// ai-panel.js — Modul AI KeepNext (Chat-First Full-Screen + Bedah Tajam & Cek Risiko)
 
 const cleanAi = (t = '') =>
   t.split('```')
@@ -18,7 +18,7 @@ Jawab dengan bahasa Indonesia yang natural, tajam, langsung ke inti, dan praktis
 DILARANG memakai format markdown bintang ganda (**), pagar heading (#), atau kalimat basa-basi yang tidak perlu.
 Jawab secukupnya dengan paragraf pendek atau poin angka sederhana yang enak dibaca di layar HP.`;
 
-const MIN_CHOI_SYSTEM_PROMPT = `Kamu sekarang berperan dengan gaya analisis ala Min Choi: sangat tajam, no-BS, langsung membongkar akar masalah, jujur, dan strategis.
+const DEEP_ANALYSIS_SYSTEM_PROMPT = `Kamu sekarang berperan sebagai analis strategis yang sangat tajam, no-BS, langsung membongkar akar masalah, jujur, dan objektif.
 DILARANG memuji, basa-basi, atau memberi saran klise/motivasi murahan.
 DILARANG memakai tanda markdown ** atau #.
 Bedah percakapan/topik sebelumnya secara mendalam dan tajam dalam struktur ringkas berikut:
@@ -26,6 +26,15 @@ Bedah percakapan/topik sebelumnya secara mendalam dan tajam dalam struktur ringk
 2. Asumsi / Titik Buta: (Celah logika, bias, atau hal yang selama ini dihindari/salah hitung)
 3. Realita & Konsekuensi: (Apa yang akan terjadi jika pola ini dibiarkan vs jika diubah)
 4. Langkah Tajam Selanjutnya: (1-3 aksi paling berdampak dan realistis yang bisa langsung dieksekusi sekarang)`;
+
+const RISK_CHECK_SYSTEM_PROMPT = `Kamu sekarang berperan sebagai penguji risiko (pre-mortem analyst) yang kritis dan realistis.
+Bayangkan rencana, keputusan, atau langkah yang baru dibahas GAGAL TOTAL dalam 6 bulan ke depan.
+DILARANG memuji, basa-basi, atau memberi semangat kosong.
+DILARANG memakai tanda markdown ** atau #.
+Uraikan secara tajam dan ringkas dalam struktur berikut:
+1. Penyebab Kegagalan Paling Mungkin: (2-3 alasan paling realistis kenapa ini bisa berantakan)
+2. Sinyal Bahaya Awal: (Tanda-tanda kecil yang harus diwaspadai sejak minggu pertama)
+3. Langkah Pencegahan: (Apa yang wajib diamankan sekarang supaya risiko terburuk tidak terjadi)`;
 
 export function getGroqKey() {
   try {
@@ -91,7 +100,7 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
           <span class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shadow-sm">AI</span>
           <div>
             <h3 class="text-sm font-bold leading-tight">Tanya AI</h3>
-            <p class="text-[11px] opacity-60 leading-tight">Ketik bebas · Bahas lebih dalam ala Min Choi</p>
+            <p class="text-[11px] opacity-60 leading-tight">Ketik bebas · Bedah Tajam &amp; Cek Risiko</p>
           </div>
         </div>
         <div class="flex items-center gap-1.5">
@@ -104,7 +113,7 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
         <div id="aiChatEmpty" class="h-full flex flex-col items-center justify-center text-center px-6 py-12 opacity-65">
           <div class="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl font-bold mb-3">✦</div>
           <p class="text-sm font-semibold">Ada yang lagi dipikirin?</p>
-          <p class="text-xs mt-1 leading-relaxed">Tumpahin masalah, rencana, atau tempel chat yang mau dibalas. Nanti tinggal pilih Simpan, Salin, atau Bahas lebih dalam.</p>
+          <p class="text-xs mt-1 leading-relaxed">Tumpahin masalah, rencana, atau tempel chat yang mau dibalas. Nanti tinggal pilih Simpan, Salin, Bedah Tajam, atau Cek Risiko.</p>
         </div>
         <div id="aiChatList" class="space-y-4 hidden"></div>
       </main>
@@ -133,7 +142,7 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
   const chatInput = $('aiChatInput');
   const sendBtn = $('aiChatSendBtn');
 
-  let conversation = []; // [{ role: 'user'|'assistant', content: string, isDeep?: boolean }]
+  let conversation = []; // [{ role: 'user'|'assistant', content: string, mode?: 'deep'|'risk' }]
   let isBusy = false;
 
   const autoResize = () => {
@@ -182,19 +191,29 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
     return wrap;
   }
 
-  function createBubbleAssistant(text, isDeep = false) {
+  function createBubbleAssistant(text, mode = null) {
     const wrap = document.createElement('div');
     wrap.className = 'flex flex-col items-start gap-2';
 
-    const bubble = document.createElement('div');
-    bubble.className = isDeep
-      ? 'w-full rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/90 border-l-4 border-indigo-600 px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed select-text'
-      : 'w-full rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/90 px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed select-text';
+    let bubbleClass = 'w-full rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/90 px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed select-text';
+    if (mode === 'deep') {
+      bubbleClass = 'w-full rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/90 border-l-4 border-indigo-600 px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed select-text';
+    } else if (mode === 'risk') {
+      bubbleClass = 'w-full rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/90 border-l-4 border-amber-500 px-4 py-3 text-sm whitespace-pre-wrap leading-relaxed select-text';
+    }
 
-    if (isDeep) {
+    const bubble = document.createElement('div');
+    bubble.className = bubbleClass;
+
+    if (mode === 'deep') {
       const badge = document.createElement('div');
       badge.className = 'text-[11px] font-bold text-indigo-600 dark:text-indigo-400 mb-1.5 uppercase tracking-wide';
-      badge.textContent = 'Analisis Mendalam · ala Min Choi';
+      badge.textContent = 'Bedah Tajam';
+      bubble.appendChild(badge);
+    } else if (mode === 'risk') {
+      const badge = document.createElement('div');
+      badge.className = 'text-[11px] font-bold text-amber-600 dark:text-amber-400 mb-1.5 uppercase tracking-wide';
+      badge.textContent = 'Cek Risiko';
       bubble.appendChild(badge);
     }
 
@@ -203,7 +222,7 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
     bubble.appendChild(body);
     wrap.appendChild(bubble);
 
-    // 3 Tombol aksi cepat wajib di bawah setiap jawaban AI
+    // 4 Tombol aksi cepat di bawah setiap jawaban AI
     const actions = document.createElement('div');
     actions.className = 'flex flex-wrap gap-2';
 
@@ -244,12 +263,19 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
     const btnDeep = document.createElement('button');
     btnDeep.type = 'button';
     btnDeep.className = 'px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-semibold transition active:scale-95';
-    btnDeep.textContent = 'Bahas lebih dalam (Min Choi)';
-    btnDeep.onclick = () => runMinChoiDeepDive(text, btnDeep);
+    btnDeep.textContent = 'Bedah Tajam';
+    btnDeep.onclick = () => runFollowUpAnalysis('deep', text, btnDeep);
+
+    const btnRisk = document.createElement('button');
+    btnRisk.type = 'button';
+    btnRisk.className = 'px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-xs font-semibold transition active:scale-95';
+    btnRisk.textContent = 'Cek Risiko';
+    btnRisk.onclick = () => runFollowUpAnalysis('risk', text, btnRisk);
 
     actions.appendChild(btnSave);
     actions.appendChild(btnCopy);
     actions.appendChild(btnDeep);
+    actions.appendChild(btnRisk);
     wrap.appendChild(actions);
 
     return wrap;
@@ -270,28 +296,36 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
     sendBtn.textContent = state ? '...' : 'Kirim';
   }
 
-  async function runMinChoiDeepDive(targetText, triggerBtn) {
+  async function runFollowUpAnalysis(mode, targetText, triggerBtn) {
     if (isBusy) return;
     setBusy(true);
     if (triggerBtn) triggerBtn.disabled = true;
-    const loader = appendLoading('Membedah ala Min Choi...');
+
+    const isDeep = mode === 'deep';
+    const loader = appendLoading(isDeep ? 'Membedah secara tajam...' : 'Mengecek risiko & celah gagal...');
+    const sysPrompt = isDeep ? DEEP_ANALYSIS_SYSTEM_PROMPT : RISK_CHECK_SYSTEM_PROMPT;
+    const userPrompt = isDeep
+      ? `Bedah lebih dalam topik dan jawaban terakhir ini secara tajam, no-BS, bongkar akar masalah & titik buta:
+
+"${targetText}"`
+      : `Lakukan Cek Risiko (pre-mortem) terhadap topik dan jawaban terakhir ini. Bayangkan ini gagal total 6 bulan lagi, lalu bongkar penyebab dan pencegahannya:
+
+"${targetText}"`;
+    const historyLabel = isDeep ? 'Lakukan Bedah Tajam.' : 'Lakukan Cek Risiko.';
 
     try {
       const historyForApi = conversation.map(m => ({ role: m.role, content: m.content }));
-      const deepPrompt = `Bedah lebih dalam topik dan jawaban terakhir ini dengan gaya Min Choi (tajam, no-BS, bongkar akar masalah & titik buta):
-
-"${targetText}"`;
-      const reply = await callGroq(MIN_CHOI_SYSTEM_PROMPT, deepPrompt, historyForApi);
+      const reply = await callGroq(sysPrompt, userPrompt, historyForApi);
       loader.remove();
 
-      conversation.push({ role: 'user', content: 'Bahas lebih dalam ala Min Choi.' });
-      conversation.push({ role: 'assistant', content: reply, isDeep: true });
+      conversation.push({ role: 'user', content: historyLabel });
+      conversation.push({ role: 'assistant', content: reply, mode });
 
-      chatList.appendChild(createBubbleAssistant(reply, true));
+      chatList.appendChild(createBubbleAssistant(reply, mode));
       scrollToBottom();
     } catch (err) {
       loader.remove();
-      showToast(err.message || 'Gagal membedah jawaban');
+      showToast(err.message || 'Gagal menganalisis jawaban');
     } finally {
       setBusy(false);
       if (triggerBtn) triggerBtn.disabled = false;
@@ -321,7 +355,7 @@ export function initKeepNextAI({ openNoteModal, showToast, toggleFabMenu, $ }) {
       const reply = await callGroq(DEFAULT_SYSTEM_PROMPT, text, historyForApi);
       loader.remove();
       conversation.push({ role: 'assistant', content: reply });
-      chatList.appendChild(createBubbleAssistant(reply, false));
+      chatList.appendChild(createBubbleAssistant(reply, null));
       scrollToBottom();
     } catch (err) {
       loader.remove();

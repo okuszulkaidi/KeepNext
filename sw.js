@@ -1,4 +1,4 @@
-const CACHE_NAME = 'keepnext-v28';
+const CACHE_NAME = 'keepnext-v29';
 
 const ASSETS_TO_CACHE = [
   './',
