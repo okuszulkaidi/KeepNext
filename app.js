@@ -268,44 +268,149 @@
     async function makeReceipt(entry, payIdx) {
       const { rows, paid, total, left } = receiptData(entry, payIdx);
       if (!rows.length) return;
-      const W = 720, recipient = getRecipient();
+      const W = 760, PAD = 48, recipient = getRecipient();
+      const isLunas = left === 0 && total > 0;
+      const rowH = 50;
+      const H = 140 + 185 + 60 + rows.length * rowH + 150 + (isLunas ? 100 : 0) + (recipient ? 95 : 0) + 70;
+
       const c = document.createElement('canvas');
-      c.width = W; c.height = 500 + rows.length * 46 + (recipient ? 110 : 0) + (left === 0 && total > 0 ? 80 : 0);
+      c.width = W; c.height = H;
       const x = c.getContext('2d');
-      x.fillStyle = '#fff'; x.fillRect(0, 0, W, c.height);
-      const text = (t, px, py, { size = 26, bold = false, color = '#1e293b', align = 'left', max } = {}) => {
-        x.font = `${bold ? 'bold ' : ''}${size}px sans-serif`; x.fillStyle = color; x.textAlign = align; x.fillText(t, px, py, max);
+
+      const dateStr = ts => new Date(ts || Date.now()).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+      const latestTs = rows.at(-1).ts || Date.now();
+      const refNo = `KW-${new Date(latestTs).toISOString().slice(0, 10).replace(/-/g, '')}-${String(payIdx + 1).padStart(2, '0')}`;
+
+      const roundRect = (rx, ry, rw, rh, r, fill, stroke) => {
+        x.beginPath();
+        x.moveTo(rx + r, ry);
+        x.arcTo(rx + rw, ry, rx + rw, ry + rh, r);
+        x.arcTo(rx + rw, ry + rh, rx, ry + rh, r);
+        x.arcTo(rx, ry + rh, rx, ry, r);
+        x.arcTo(rx, ry, rx + rw, ry, r);
+        x.closePath();
+        if (fill) { x.fillStyle = fill; x.fill(); }
+        if (stroke) { x.strokeStyle = stroke; x.lineWidth = 2; x.stroke(); }
       };
-      const line = py => { x.strokeStyle = '#cbd5e1'; x.lineWidth = 2; x.beginPath(); x.moveTo(40, py); x.lineTo(W - 40, py); x.stroke(); };
-      const date = ts => new Date(ts || Date.now()).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-      let y = 70;
-      text('KWITANSI', W / 2, y, { size: 40, bold: true, align: 'center' });
-      line(y += 30);
-      [['Nama', entry.name || '-'], ['Keterangan', entry.note || '-'], ['Total', formatRupiah(total)]].forEach(([k, v]) => {
-        y += 46; text(k, 40, y, { color: '#64748b' }); text(v, 220, y, { bold: true, max: W - 260 });
+
+      const text = (t, px, py, { size = 24, bold = false, color = '#0f172a', align = 'left', max } = {}) => {
+        x.font = `${bold ? '700 ' : '500 '}${size}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        x.fillStyle = color;
+        x.textAlign = align;
+        x.fillText(String(t ?? ''), px, py, max);
+      };
+
+      // Background kartu putih bersih dengan border luar tipis
+      x.fillStyle = '#f8fafc';
+      x.fillRect(0, 0, W, H);
+      roundRect(16, 16, W - 32, H - 32, 28, '#ffffff', '#e2e8f0');
+
+      // Header Indigo Modern
+      x.save();
+      roundRect(16, 16, W - 32, 128, 28, '#4f46e5', null);
+      x.fillStyle = '#4f46e5';
+      x.fillRect(16, 100, W - 32, 44);
+      x.restore();
+
+      text('KWITANSI PEMBAYARAN', PAD, 74, { size: 34, bold: true, color: '#ffffff' });
+      text(`Ref: ${refNo}`, PAD, 114, { size: 19, color: '#c7d2fe' });
+      text(dateStr(latestTs), W - PAD, 114, { size: 20, bold: true, color: '#e0e7ff', align: 'right' });
+
+      let y = 188;
+
+      // Info Pelanggan & Tagihan
+      roundRect(PAD, y, W - PAD * 2, 152, 18, '#f8fafc', '#e2e8f0');
+      const infoRows = [
+        ['Diterima dari', entry.name || '-'],
+        ['Keterangan', entry.note || '-'],
+        ['Total Tagihan', formatRupiah(total)]
+      ];
+      infoRows.forEach(([k, v], idx) => {
+        const iy = y + 42 + idx * 44;
+        text(k, PAD + 24, iy, { size: 21, color: '#64748b' });
+        text(v, W - PAD - 24, iy, { size: 23, bold: true, color: '#0f172a', align: 'right', max: W - PAD * 2 - 210 });
       });
-      line(y += 28);
-      text('RIWAYAT BAYAR', 40, y += 46, { size: 22, bold: true, color: '#64748b' });
+
+      y += 196;
+
+      // Header Tabel Riwayat Pembayaran
+      text('RIWAYAT PEMBAYARAN', PAD, y, { size: 18, bold: true, color: '#64748b' });
+      y += 20;
+      roundRect(PAD, y, W - PAD * 2, 44, 10, '#f1f5f9', null);
+      text('No.', PAD + 16, y + 29, { size: 18, bold: true, color: '#475569' });
+      text('Tanggal', PAD + 74, y + 29, { size: 18, bold: true, color: '#475569' });
+      text('Metode', PAD + 280, y + 29, { size: 18, bold: true, color: '#475569' });
+      text('Nominal', W - PAD - 16, y + 29, { size: 18, bold: true, color: '#475569', align: 'right' });
+      y += 50;
+
+      // Baris Riwayat
       rows.forEach((p, n) => {
-        y += 46;
-        if (p.i === payIdx) { x.fillStyle = '#e0e7ff'; x.fillRect(30, y - 32, W - 60, 44); }
-        const how = [p.dp ? 'DP' : '', p.method === 'cash' ? 'Cash' : p.method ? 'Transfer' : ''].filter(Boolean).join(' · ');
-        text(`${n + 1}. ${date(p.ts)}`, 40, y, { size: 24 });
-        text(how, 320, y, { size: 22, color: '#64748b', max: 180 });
-        text(formatRupiah(p.amount), W - 40, y, { size: 24, bold: true, align: 'right' });
+        const isCurrent = p.i === payIdx;
+        if (isCurrent) {
+          roundRect(PAD, y, W - PAD * 2, rowH - 4, 10, '#eef2ff', '#c7d2fe');
+        }
+        const how = [p.dp ? 'DP' : '', p.method === 'cash' ? 'Cash' : p.method ? 'Transfer' : '-'].filter(Boolean).join(' · ');
+        const ry = y + 30;
+        text(`${n + 1}`, PAD + 18, ry, { size: 20, bold: isCurrent, color: isCurrent ? '#4338ca' : '#334155' });
+        text(dateStr(p.ts), PAD + 74, ry, { size: 20, bold: isCurrent, color: isCurrent ? '#1e293b' : '#334155' });
+        text(how, PAD + 280, ry, { size: 19, color: isCurrent ? '#4338ca' : '#64748b', max: 180 });
+        text(formatRupiah(p.amount), W - PAD - 16, ry, { size: 21, bold: true, color: isCurrent ? '#312e81' : '#0f172a', align: 'right' });
+
+        if (!isCurrent && n < rows.length - 1) {
+          x.strokeStyle = '#f1f5f9';
+          x.lineWidth = 1.5;
+          x.beginPath();
+          x.moveTo(PAD + 10, y + rowH - 2);
+          x.lineTo(W - PAD - 10, y + rowH - 2);
+          x.stroke();
+        }
+        y += rowH;
       });
-      line(y += 28);
-      [['Sudah dibayar', paid], ['Sisa', left]].forEach(([k, v]) => {
-        y += 46; text(k, 40, y, { size: 28 }); text(formatRupiah(v), W - 40, y, { size: 30, bold: true, align: 'right' });
-      });
-      if (left === 0 && total > 0) text('LUNAS', W / 2, y += 80, { size: 52, bold: true, color: '#059669', align: 'center' });
-      if (recipient) {
-        text('Penerima', W - 40, y += 60, { size: 22, color: '#64748b', align: 'right' });
-        text(recipient, W - 40, y += 40, { bold: true, align: 'right', max: 400 });
+
+      y += 22;
+
+      // Kotak Ringkasan Total & Sisa
+      roundRect(PAD, y, W - PAD * 2, 114, 18, isLunas ? '#ecfdf5' : '#f8fafc', isLunas ? '#a7f3d0' : '#cbd5e1');
+      text('Total Sudah Dibayar', PAD + 24, y + 44, { size: 22, color: '#475569' });
+      text(formatRupiah(paid), W - PAD - 24, y + 44, { size: 25, bold: true, color: '#059669', align: 'right' });
+
+      x.strokeStyle = isLunas ? '#a7f3d0' : '#e2e8f0';
+      x.lineWidth = 1.5;
+      x.beginPath();
+      x.moveTo(PAD + 24, y + 60);
+      x.lineTo(W - PAD - 24, y + 60);
+      x.stroke();
+
+      text('Sisa Tagihan', PAD + 24, y + 93, { size: 23, bold: true, color: '#0f172a' });
+      text(formatRupiah(left), W - PAD - 24, y + 93, { size: 27, bold: true, color: isLunas ? '#059669' : '#e11d48', align: 'right' });
+
+      y += 140;
+
+      // Stempel LUNAS
+      if (isLunas) {
+        roundRect(W / 2 - 120, y, 240, 68, 16, '#ffffff', '#059669');
+        x.strokeStyle = '#059669';
+        x.lineWidth = 4;
+        x.strokeRect(W / 2 - 112, y + 8, 224, 52);
+        text('L U N A S', W / 2, y + 46, { size: 34, bold: true, color: '#059669', align: 'center' });
+        y += 96;
       }
+
+      // Area Penerima
+      if (recipient) {
+        y += 18;
+        text('Penerima,', W - PAD - 10, y, { size: 20, color: '#64748b', align: 'right' });
+        y += 42;
+        text(recipient, W - PAD - 10, y, { size: 26, bold: true, color: '#0f172a', align: 'right', max: 380 });
+        y += 28;
+      }
+
+      // Footer
+      text('Bukti pembayaran digital · KeepNext', W / 2, H - 36, { size: 17, color: '#94a3b8', align: 'center' });
+
       const blob = await new Promise(res => c.toBlob(res, 'image/png'));
       if (!blob) return showToast('Gagal membuat kwitansi');
-      const name = `kwitansi-${(entry.name || 'bayar').replace(/[^\p{L}\p{N}]+/gu, '-')}-${new Date(rows.at(-1).ts || Date.now()).toISOString().slice(0, 10)}.png`;
+      const name = `kwitansi-${(entry.name || 'bayar').replace(/[^\p{L}\p{N}]+/gu, '-')}-${new Date(latestTs).toISOString().slice(0, 10)}.png`;
       const file = new File([blob], name, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         try { return await navigator.share({ files: [file] }); }
