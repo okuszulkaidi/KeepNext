@@ -2095,6 +2095,8 @@ Total sisa: ${formatRupiah(remaining)}`;
     function closePin() { $('pinModal').classList.add('hidden'); $('pinModal').classList.remove('flex'); }
     function askPin(title, onPin) {
       $('pinTitle').textContent = title;
+      $('pinInput').oninput = null;
+      $('pinFp').classList.add('hidden');
       $('pinInput').value = '';
       $('pinModal').classList.remove('hidden');
       $('pinModal').classList.add('flex');
@@ -2108,12 +2110,58 @@ Total sisa: ${formatRupiah(remaining)}`;
       };
       $('pinInput').onkeydown = e => { if (e.key === 'Enter') $('pinOk').onclick(); };
     }
+    // Sidik jari: jalan pintas di HP ini saja, PIN tetap jadi cadangan
+    const FP_KEY = 'keepnext_fp';
+    const getFp = () => { try { return localStorage.getItem(FP_KEY) || ''; } catch { return ''; } };
+    const rand = () => crypto.getRandomValues(new Uint8Array(32));
+    async function registerFp() {
+      try {
+        const c = await navigator.credentials.create({ publicKey: {
+          challenge: rand(), rp: { name: 'KeepNext' },
+          user: { id: rand(), name: currentUser?.email || 'KeepNext', displayName: 'KeepNext' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }
+        } });
+        localStorage.setItem(FP_KEY, btoa(String.fromCharCode(...new Uint8Array(c.rawId))));
+        showToast('Sidik jari aktif');
+      } catch (_) { showToast('Sidik jari batal/tidak didukung'); }
+    }
+    async function checkFp() {
+      try {
+        const id = Uint8Array.from(atob(getFp()), c => c.charCodeAt(0));
+        return !!await navigator.credentials.get({ publicKey: {
+          challenge: rand(), allowCredentials: [{ type: 'public-key', id }], userVerification: 'required'
+        } });
+      } catch (_) { return false; }
+    }
+
     function withPin(note, next) {
       if (!note.isLocked || !note.pinHash) return next();
+      let done = false, wantFp = false;
+      const fpBtn = $('pinFp');
+      const open = () => { if (done) return; done = true; closePin(); next(); };
+      const useFp = async () => { if (await checkFp() && !done && shown('pinModal')) open(); else if (!done) $('pinInput').focus(); };
       askPin('Masukkan PIN', async pin => {
-        if (await hashPin(note.id, pin) === note.pinHash) next();
+        if (await hashPin(note.id, pin) === note.pinHash) open();
         else showToast('PIN salah');
       });
+      // Terbuka otomatis begitu PIN cocok
+      $('pinInput').oninput = async () => {
+        const pin = $('pinInput').value;
+        if (!/^\d{4,8}$/.test(pin) || await hashPin(note.id, pin) !== note.pinHash || done || !shown('pinModal')) return;
+        if (wantFp) { done = true; closePin(); await registerFp(); next(); }
+        else open();
+      };
+      if (!window.PublicKeyCredential) return;
+      fpBtn.classList.remove('hidden');
+      fpBtn.textContent = getFp() ? 'Pakai sidik jari' : 'Aktifkan sidik jari';
+      fpBtn.onclick = () => {
+        if (getFp()) return useFp();
+        wantFp = true;
+        $('pinTitle').textContent = 'Masukkan PIN sekali untuk mengaktifkan';
+        $('pinInput').focus();
+      };
+      if (getFp()) { $('pinInput').blur(); useFp(); }
     }
 
     function openNoteModal(note = null) {
