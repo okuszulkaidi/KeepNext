@@ -1,4 +1,4 @@
-const CACHE_NAME = 'keepnext-v33';
+const CACHE_NAME = 'keepnext-v34';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -19,7 +19,6 @@ const ASSETS_TO_CACHE = [
   // CDN UI
   'https://cdn.tailwindcss.com/3.4.17',
   'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
   // Modul Firebase SDK
   'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js',
   'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js',

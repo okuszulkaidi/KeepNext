@@ -36,7 +36,6 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="./tailwind-config.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <link rel="stylesheet" href="./style.css" />
   <style>
     :root {
@@ -644,10 +643,11 @@
     </div>
   </div>
 
-  <div id="pinModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/60 p-4">
+  <div id="pinModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/60 p-4 pb-[40vh]">
     <div class="w-full max-w-xs bg-white dark:bg-oledCard rounded-2xl shadow-2xl p-4 space-y-3">
       <p id="pinTitle" class="text-sm font-bold">PIN</p>
       <input id="pinInput" type="text" inputmode="numeric" maxlength="8" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="4–8 angka" class="pin-secret w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-center text-lg tracking-widest outline-none" />
+      <button id="pinFp" type="button" class="hidden w-full py-2 rounded-xl border border-indigo-500 text-indigo-600 dark:text-indigo-400 text-xs font-bold">Pakai sidik jari</button>
       <div class="flex gap-2">
         <button id="pinCancel" type="button" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Batal</button>
         <button id="pinOk" type="button" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">OK</button>
