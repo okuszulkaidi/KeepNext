@@ -1,4 +1,4 @@
-const CACHE_NAME = 'keepnext-v30';
+const CACHE_NAME = 'keepnext-v31';
 
 const ASSETS_TO_CACHE = [
   './',
@@ -19,7 +19,6 @@ const ASSETS_TO_CACHE = [
   // CDN UI
   'https://cdn.tailwindcss.com/3.4.17',
   'https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
   // Modul Firebase SDK
   'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js',
   'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js',
@@ -50,7 +49,7 @@ self.addEventListener('install', (event) => {
         ASSETS_TO_CACHE
           .filter((url) => url !== './' && url !== './index.html')
           .map((url) =>
-            cache.add(url).catch((err) => {
+            cache.add(url.startsWith('./') ? new Request(url, { cache: 'reload' }) : url).catch((err) => {
               console.warn('[SW] Gagal cache:', url, err);
             })
           )
@@ -110,60 +109,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navigasi halaman (ANTI ERR_FAILED): Network-first, fallback berlapis
-  if (req.mode === 'navigate' || req.destination === 'document') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
-          }
-          return res;
-        })
-        .catch(async () => {
-          const cache = await caches.open(CACHE_NAME);
-          const match =
-            (await cache.match('./index.html', { ignoreSearch: true })) ||
-            (await cache.match('./', { ignoreSearch: true })) ||
-            (await cache.match(req, { ignoreSearch: true }));
-          if (match) return match;
-          return new Response(
-            '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;background:#0a0a0c;color:#fff;"><h2>Mode Offline</h2><p>Buka KeepNext saat ada sinyal sekali lagi agar aplikasi tersimpan penuh.</p></body></html>',
-            { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-          );
-        })
-    );
-    return;
-  }
-
-  // 3. File JS & CSS lokal: Network-first, fallback ke cache
-  if (req.destination === 'script' || req.destination === 'style') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(req, { ignoreSearch: true }))
-    );
-    return;
-  }
-
-  // 4. Ikon & gambar lokal: Cache-first
+  // 2. File aplikasi: tampilkan dari simpanan dulu (cepat). Versi baru masuk saat CACHE_NAME dinaikkan.
+  const isPage = req.mode === 'navigate';
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(isPage ? './index.html' : req, { ignoreSearch: true });
       if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      });
+      const res = await fetch(req);
+      if (res && res.ok && url.origin === self.location.origin) cache.put(isPage ? './index.html' : req, res.clone());
+      return res;
     })
   );
 });

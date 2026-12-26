@@ -183,7 +183,8 @@
         } catch (_) {}
         renderApp();
         fetchNotesFromFirebase();
-        checkShareTarget();
+        if (/share_(title|text|url)=/.test(location.search)) checkShareTarget();
+        else restoreDraft();
       } else {
         currentUser = null;
         $('authScreen').classList.remove('hidden', 'opacity-0', 'pointer-events-none');
@@ -205,7 +206,10 @@
     $('logoutBtn').onclick = async () => {
       if (!confirm('Keluar dari akun KeepNext?')) return;
       toggleDrawer(false);
-      try { localStorage.removeItem('keepnext_cache'); localStorage.removeItem('keepnext_pending'); } catch (_) {}
+      await flushPending();
+      const left = Object.keys(loadPending()).length;
+      if (left && !confirm(`${left} perubahan belum tersinkron dan akan HILANG. Tetap keluar?`)) return;
+      try { localStorage.removeItem('keepnext_draft'); localStorage.removeItem('keepnext_cache'); localStorage.removeItem('keepnext_pending'); } catch (_) {}
       notes = [];
       renderApp();
       await signOut(auth);
@@ -1078,10 +1082,11 @@ Total sisa: ${formatRupiah(remaining)}`;
     // ---------- Markdown Preview Renderer ----------
     function renderMarkdownSafe(md = '') {
       let html = escapeHtml(md);
-      // Code blocks ```...```
-      html = html.replace(/```([\s\S]*?)```/g, (_, code) => `<pre><code>${code.trim()}</code></pre>`);
-      // Inline code `...`
-      html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+      // Kode disisihkan dulu agar tidak ikut diformat
+      const codes = [];
+      const keep = h => `\u0000${codes.push(h) - 1}\u0000`;
+      html = html.replace(/```([\s\S]*?)```/g, (_, code) => keep(`<pre><code>${code.trim()}</code></pre>`));
+      html = html.replace(/`([^`\n]+)`/g, (_, code) => keep(`<code>${code}</code>`));
       // Tables
       html = html.replace(/(?:^\|.+\|\n?)+/gm, (tableBlock) => {
         const rows = tableBlock.trim().split('\n').filter(r => r.trim());
@@ -1114,7 +1119,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       html = html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener" class="underline text-indigo-600 dark:text-indigo-400 break-all">$1</a>');
       // Paragraphs / Line breaks
       html = html.replace(/\n/g, '<br/>');
-      return html;
+      return html.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[i] ?? '');
     }
 
     // ---------- Interactive Visual Checklist Editor ----------
@@ -2161,25 +2166,30 @@ Total sisa: ${formatRupiah(remaining)}`;
       ta.style.height = 'auto';
       ta.style.height = Math.max(ta.scrollHeight, 260) + 'px';
     }
+    function storeDraft() {
+      try {
+        const title = $('noteTitle').value, content = $('noteContent').value;
+        if (title || content) localStorage.setItem('keepnext_draft', JSON.stringify({ title, content, uid: currentUser?.uid }));
+        else localStorage.removeItem('keepnext_draft');
+      } catch (_) {}
+    }
+    function restoreDraft() {
+      try {
+        const d = JSON.parse(localStorage.getItem('keepnext_draft') || 'null');
+        if (!d || d.uid !== currentUser?.uid || !$('noteModal').classList.contains('hidden')) return;
+        openNoteModal({ title: d.title || '', content: d.content || '', color: 'default', tags: [], images: [], type: autoDetectType(d.content || '') });
+        showToast('Draf terakhir dipulihkan');
+      } catch (_) {}
+    }
     $('noteContent').addEventListener('input', () => {
       autoResizeTextarea();
       if (!editingNoteId) {
-        try {
-          localStorage.setItem('keepnext_draft', JSON.stringify({
-            title: $('noteTitle').value,
-            content: $('noteContent').value
-          }));
-        } catch (_) {}
+        storeDraft();
       }
     });
     $('noteTitle').addEventListener('input', () => {
       if (!editingNoteId) {
-        try {
-          localStorage.setItem('keepnext_draft', JSON.stringify({
-            title: $('noteTitle').value,
-            content: $('noteContent').value
-          }));
-        } catch (_) {}
+        storeDraft();
       }
     });
 
@@ -2218,9 +2228,20 @@ Total sisa: ${formatRupiah(remaining)}`;
       }
     }
 
+    function isUnchanged(title) {
+      const old = editingNoteId && notes.find(n => n.id === editingNoteId);
+      if (!old) return false;
+      const sig = (n, t, c) => JSON.stringify([t, c, n.color || 'default', n.tags || [], n.images || [], !!n.isPinned, !!n.isArchived,
+        n.type === 'debt' ? normalizeDebtEntries(n) : []]);
+      const isDebt = draftNote.type === 'debt';
+      return sig(old, (old.title || '').trim(), isDebt ? '' : (old.content || '').trim())
+        === sig(draftNote, title, isDebt ? '' : ($('noteContent').value || '').trim());
+    }
+
     function autoSaveCurrentNote() {
       if (!draftNote || draftNote.isLocked || draftNote.isTrashed) return false;
       const title = ($('noteTitle').value || '').trim();
+      if (isUnchanged(title)) return false;
       if (draftNote.type === 'debt') {
         const debtEntries = (draftNote.debtEntries || []).filter(e => (e.name || '').trim() || (Number(e.amount) || 0) > 0 || (e.payments || []).length > 0);
         const hasDebt = debtEntries.length > 0 || (draftNote.images || []).length > 0;
@@ -2589,11 +2610,14 @@ Total sisa: ${formatRupiah(remaining)}`;
         const data = JSON.parse(text);
         if (!Array.isArray(data)) throw new Error('Format JSON tidak valid');
         if (!confirm(`Import ${data.length} catatan dari file backup?`)) return;
+        let skipped = 0;
         for (const item of data) {
+          const cur = item.id && notes.find(n => n.id === item.id);
+          if (cur && (cur.updatedAt || 0) >= (item.updatedAt || 0)) { skipped++; continue; }
           await saveNoteToFirebase(item, { force: true });
         }
         toggleDrawer(false);
-        showToast(`${data.length} catatan berhasil di-import!`);
+        showToast(`${data.length - skipped} di-import, ${skipped} dilewati (sudah sama/lebih baru)`);
       } catch (err) {
         showToast('Gagal import: file JSON tidak valid');
       }
