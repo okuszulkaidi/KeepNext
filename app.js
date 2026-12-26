@@ -2093,14 +2093,16 @@ Total sisa: ${formatRupiah(remaining)}`;
       return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
     }
     function closePin() { $('pinModal').classList.add('hidden'); $('pinModal').classList.remove('flex'); }
-    function askPin(title, onPin) {
+    function askPin(title, onPin, quiet) {
       $('pinTitle').textContent = title;
       $('pinInput').oninput = null;
-      $('pinFp').classList.add('hidden');
+      $('pinFp').classList.add('hidden'); $('pinFp').classList.remove('flex');
+      $('pinOk').classList.remove('hidden');
+      $('pinCard').classList.toggle('invisible', !!quiet);
       $('pinInput').value = '';
       $('pinModal').classList.remove('hidden');
       $('pinModal').classList.add('flex');
-      $('pinInput').focus();
+      if (!quiet) $('pinInput').focus();
       $('pinCancel').onclick = closePin;
       $('pinOk').onclick = () => {
         const pin = $('pinInput').value;
@@ -2139,12 +2141,19 @@ Total sisa: ${formatRupiah(remaining)}`;
       if (!note.isLocked || !note.pinHash) return next();
       let done = false, wantFp = false;
       const fpBtn = $('pinFp');
-      const open = () => { if (done) return; done = true; closePin(); next(); };
-      const useFp = async () => { if (await checkFp() && !done && shown('pinModal')) open(); else if (!done) $('pinInput').focus(); };
+      const open = () => { if (done) return; done = true; closePin(); showToast('Catatan terbuka'); next(); };
+      const useFp = async () => {
+        $('pinInput').blur();
+        $('pinCard').classList.add('invisible'); // hanya layar sidik jari yang tampil
+        if (await checkFp() && !done && shown('pinModal')) return open();
+        $('pinCard').classList.remove('invisible');
+        if (!done) $('pinInput').focus();
+      };
       askPin('Masukkan PIN', async pin => {
         if (await hashPin(note.id, pin) === note.pinHash) open();
         else showToast('PIN salah');
-      });
+      }, !!getFp() && !!window.PublicKeyCredential);
+      $('pinOk').classList.add('hidden'); // otomatis terbuka saat PIN cocok
       // Terbuka otomatis begitu PIN cocok
       $('pinInput').oninput = async () => {
         const pin = $('pinInput').value;
@@ -2153,15 +2162,15 @@ Total sisa: ${formatRupiah(remaining)}`;
         else open();
       };
       if (!window.PublicKeyCredential) return;
-      fpBtn.classList.remove('hidden');
-      fpBtn.textContent = getFp() ? 'Pakai sidik jari' : 'Aktifkan sidik jari';
+      fpBtn.classList.remove('hidden'); fpBtn.classList.add('flex');
+      $('pinFpText').textContent = getFp() ? 'Pakai sidik jari' : 'Aktifkan sidik jari';
       fpBtn.onclick = () => {
         if (getFp()) return useFp();
         wantFp = true;
         $('pinTitle').textContent = 'Masukkan PIN sekali untuk mengaktifkan';
         $('pinInput').focus();
       };
-      if (getFp()) { $('pinInput').blur(); useFp(); }
+      if (getFp()) useFp();
     }
 
     function openNoteModal(note = null) {
@@ -2403,8 +2412,8 @@ Total sisa: ${formatRupiah(remaining)}`;
         draftNote.pinHash = await hashPin(editingNoteId, pin);
         applyLockToggle();
       });
-      draftNote.pinHash = null;
-      applyLockToggle();
+      // Melepas gembok wajib PIN / sidik jari lagi
+      withPin(draftNote, () => { draftNote.pinHash = null; applyLockToggle(); });
     };
     function applyLockToggle() {
       draftNote.isLocked = !draftNote.isLocked;

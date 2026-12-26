@@ -1,17 +1,6 @@
 <!DOCTYPE html>
 <html lang="id" class="light">
 <head>
-  <script>
-    addEventListener('error', function (e) {
-      var t = e.target, m = e.message || ('Gagal memuat: ' + (t && (t.src || t.href) || '?'));
-      if (t && t.tagName === 'IMG') return;
-      var d = document.createElement('div');
-      d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:999;background:#b91c1c;color:#fff;padding:10px;border-radius:8px;font:12px sans-serif';
-      d.textContent = m + (e.lineno ? ' (baris ' + e.lineno + ')' : '');
-      d.onclick = function () { d.remove(); };
-      document.documentElement.appendChild(d);
-    }, true);
-  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>KeepNext</title>
@@ -643,15 +632,14 @@
     </div>
   </div>
 
-  <div id="pinModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-black/60 p-4 pb-[40vh]">
-    <div class="w-full max-w-xs bg-white dark:bg-oledCard rounded-2xl shadow-2xl p-4 space-y-3">
-      <p id="pinTitle" class="text-sm font-bold">PIN</p>
-      <input id="pinInput" type="text" inputmode="numeric" maxlength="8" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="4–8 angka" class="pin-secret w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-center text-lg tracking-widest outline-none" />
-      <button id="pinFp" type="button" class="hidden w-full py-2 rounded-xl border border-indigo-500 text-indigo-600 dark:text-indigo-400 text-xs font-bold">Pakai sidik jari</button>
-      <div class="flex gap-2">
-        <button id="pinCancel" type="button" class="flex-1 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">Batal</button>
-        <button id="pinOk" type="button" class="flex-1 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">OK</button>
-      </div>
+  <div id="pinModal" class="fixed inset-0 z-[85] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-6 pb-[18vh]">
+    <div id="pinCard" class="w-full max-w-[17rem] bg-white dark:bg-oledCard rounded-3xl shadow-2xl px-6 pt-6 pb-3 text-center">
+      <div class="mx-auto w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center"><i data-lucide="lock" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i></div>
+      <p id="pinTitle" class="mt-3 text-sm font-semibold">PIN</p>
+      <input id="pinInput" type="text" inputmode="numeric" maxlength="8" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="••••" class="pin-secret mt-3 w-full bg-transparent border-b-2 border-slate-200 dark:border-slate-700 focus:border-indigo-500 py-2 text-center text-2xl tracking-[0.5em] outline-none" />
+      <button id="pinFp" type="button" aria-label="Sidik jari" class="hidden mx-auto mt-4 flex-col items-center gap-1 text-indigo-600 dark:text-indigo-400"><i data-lucide="fingerprint" class="w-9 h-9"></i><span id="pinFpText" class="text-[11px] font-medium"></span></button>
+      <button id="pinOk" type="button" class="mt-4 w-full py-2.5 rounded-full bg-indigo-600 text-white text-sm font-semibold">OK</button>
+      <button id="pinCancel" type="button" class="mt-1 px-6 py-3 text-xs font-medium text-slate-400">Batal</button>
     </div>
   </div>
 
