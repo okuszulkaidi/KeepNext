@@ -269,6 +269,7 @@
           phone: e.phone || '',
           due: e.due || '',
           cicil: !!e.cicil,
+          cicilAsked: !!e.cicilAsked,
           payments: Array.isArray(e.payments) ? e.payments : []
         }));
       }
@@ -577,13 +578,28 @@ Total sisa: ${formatRupiah(remaining)}`;
       if (!res.ok) throw new Error('HTTP ' + res.status);
     }
 
+    // Unggahan per catatan berurutan, agar data lama tidak menyusul data baru
+    const pushQueue = {};
+    function queuePush(payload, base, force) {
+      const run = (pushQueue[payload.id] || Promise.resolve()).then(() => pushNote(payload, base, force));
+      pushQueue[payload.id] = run.catch(() => {});
+      return run;
+    }
+    // Antrean dihapus hanya bila tidak ada perubahan yang lebih baru
+    function donePending(payload) {
+      const latest = notes.find(n => n.id === payload.id);
+      if (!latest || latest.updatedAt <= payload.updatedAt) return clearPending(payload.id);
+      const p = loadPending();
+      if (p[payload.id]) { p[payload.id].base = payload.updatedAt; savePending(p); }
+    }
+
     async function pushNote(payload, baseUpdatedAt, force = false) {
       try {
         if (!force && baseUpdatedAt) {
           const r = await fetch(await dbUrl(`${getNotesBasePath()}/${payload.id}/updatedAt`));
           if (!r.ok) throw new Error('HTTP ' + r.status);
           const remoteTs = await r.json();
-          if (typeof remoteTs === 'number' && remoteTs > baseUpdatedAt) {
+          if (typeof remoteTs === 'number' && remoteTs > baseUpdatedAt && remoteTs !== payload.updatedAt) {
             const rr = await fetch(await dbUrl(`${getNotesBasePath()}/${payload.id}`));
             if (!rr.ok) throw new Error('HTTP ' + rr.status);
             const remoteNote = await rr.json();
@@ -607,7 +623,7 @@ Total sisa: ${formatRupiah(remaining)}`;
           }
         }
         await putNote(payload);
-        clearPending(payload.id);
+        donePending(payload);
         setSyncStatus('Live Sync');
         return true;
       } catch (e) {
@@ -631,7 +647,7 @@ Total sisa: ${formatRupiah(remaining)}`;
           } else {
             const n = notes.find(x => x.id === id);
             if (!n) { clearPending(id); continue; }
-            await pushNote(n, item.base || 0);
+            await queuePush(n, item.base || 0);
           }
         } catch (_) {}
       }
@@ -690,7 +706,7 @@ Total sisa: ${formatRupiah(remaining)}`;
         history = history.slice(0, 5);
       }
 
-      const payload = { ...noteObj, id, history, updatedAt: opts.keepTime && noteObj.updatedAt ? noteObj.updatedAt : now };
+      const payload = JSON.parse(JSON.stringify({ ...noteObj, id, history, updatedAt: opts.keepTime && noteObj.updatedAt ? noteObj.updatedAt : now }));
       if (!payload.createdAt) payload.createdAt = now;
 
       lastSavedId = id;
@@ -701,7 +717,8 @@ Total sisa: ${formatRupiah(remaining)}`;
       const kept = new Set(notePaths(payload));
       const removed = notePaths(old).filter(p => !kept.has(p));
 
-      const ok = await pushNote(payload, baseUpdatedAt, !!opts.force || !!opts.keepTime);
+      markPending(id, { op: 'put', base: baseUpdatedAt });
+      const ok = await queuePush(payload, baseUpdatedAt, !!opts.force || !!opts.keepTime);
       if (ok && removed.length) cleanupStoragePaths(removed);
       return ok;
     }
@@ -1518,19 +1535,28 @@ Total sisa: ${formatRupiah(remaining)}`;
         <div class="relative aspect-square rounded-xl overflow-hidden bg-black/5 group">
           <img src="${escapeHtml(img.url)}" data-m-preview="${i}" class="w-full h-full object-cover cursor-pointer" />
           <div class="absolute bottom-1.5 right-1.5 flex gap-1">
-            <button type="button" data-m-dl="${i}" class="p-1.5 rounded-full bg-black/65 hover:bg-indigo-600 text-white"><i data-lucide="download" class="w-3 h-3"></i></button>
-            ${!draftNote.isLocked ? `<button type="button" data-m-rm="${i}" class="p-1.5 rounded-full bg-black/65 hover:bg-rose-600 text-white"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
+            <button type="button" data-m-dl="${i}" class="p-2.5 rounded-full bg-black/65 hover:bg-indigo-600 text-white"><i data-lucide="download" class="w-5 h-5"></i></button>
           </div>
         </div>
       `).join('');
       document.querySelectorAll('[data-m-preview]').forEach(imgEl => {
-        imgEl.onclick = () => {
-          const item = imgs[Number(imgEl.dataset.mPreview)];
-          if (item) openLightbox(item.url, item.name);
+        const i = Number(imgEl.dataset.mPreview);
+        let timer = 0, held = false;
+        const stop = () => clearTimeout(timer);
+        imgEl.style.webkitTouchCallout = 'none';
+        imgEl.onpointerdown = () => {
+          held = false;
+          if (draftNote.isLocked) return;
+          timer = setTimeout(() => {
+            held = true;
+            if (confirm('Hapus foto ini?')) { draftNote.images.splice(i, 1); renderModalImages(); }
+          }, 700);
         };
+        imgEl.onpointerup = imgEl.onpointercancel = imgEl.onpointerleave = stop;
+        imgEl.oncontextmenu = e => e.preventDefault();
+        imgEl.onclick = () => { if (!held && imgs[i]) openLightbox(imgs[i].url, imgs[i].name); };
       });
       document.querySelectorAll('[data-m-dl]').forEach(b => b.onclick = () => downloadDataUrl(imgs[Number(b.dataset.mDl)].url, imgs[Number(b.dataset.mDl)].name));
-      document.querySelectorAll('[data-m-rm]').forEach(b => b.onclick = () => { draftNote.images.splice(Number(b.dataset.mRm), 1); renderModalImages(); });
       if (window.lucide) lucide.createIcons();
     }
 
@@ -1685,6 +1711,8 @@ Total sisa: ${formatRupiah(remaining)}`;
 
     function leaveDebtDetail() {
       if (hasPendingPay()) return askPendingPay(leaveDebtDetail);
+      const ask = draftNote.debtEntries.find(e => e.id === expandedDebtId);
+      if (newDebtIds.has(ask?.id) && needCicil(ask)) return askCicil(ask, leaveDebtDetail);
       draftNote.debtEntries = draftNote.debtEntries.filter(e => (e.name || '').trim() || Number(e.amount) > 0 || (e.payments || []).length);
       autoSaveCurrentNote();
       expandedDebtId = null;
@@ -1694,6 +1722,28 @@ Total sisa: ${formatRupiah(remaining)}`;
     }
     let newDebtId = null;
     let debtEditMode = false;
+    const newDebtIds = new Set();
+    const needCicil = e => !!e && !draftNote.isLocked && !e.cicil && !e.cicilAsked && !getDebtEntryStats(e).isPaid
+      && (newDebtIds.has(e.id) ? !!((e.name || '').trim() || Number(e.amount) > 0) : !!e.due);
+    function askCicil(entry, next) {
+      if ($('cicilAsk')) return;
+      const box = document.createElement('div');
+      box.id = 'cicilAsk';
+      box.className = 'fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/50 p-6';
+      box.innerHTML = `<div class="w-full max-w-[18rem] rounded-3xl bg-white dark:bg-oledCard p-5 text-center shadow-2xl">
+        <p class="font-bold">Dibayar cicilan bulanan?</p>
+        <p class="text-xs opacity-60 mt-1">${escapeHtml(entry.name || '')}</p>
+        <label class="block text-xs text-left mt-3">Jatuh tempo<input id="cicilDue" type="date" value="${escapeHtml(entry.due || '')}" class="mt-1 w-full rounded-xl bg-slate-100 dark:bg-white/10 p-2" /></label>
+        <button type="button" data-c="1" class="mt-4 w-full py-3 rounded-full bg-indigo-600 text-white text-sm font-bold">Ya, bulanan</button>
+        <button type="button" data-c="0" class="mt-2 w-full py-3 rounded-full bg-slate-100 dark:bg-white/10 text-sm font-bold">Tidak</button></div>`;
+      document.body.appendChild(box);
+      box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+        const yes = b.dataset.c === '1', due = box.querySelector('#cicilDue').value;
+        if (yes && !due) return showToast('Isi jatuh tempo dulu');
+        entry.cicil = yes; entry.cicilAsked = true; if (due) entry.due = due;
+        box.remove(); next();
+      });
+    }
     function setModalBars(hide) {
       $('modalTopBar').classList.toggle('hidden', hide);
       $('modalFooterBar').classList.toggle('hidden', hide);
@@ -1785,6 +1835,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       });
 
       const listEl = $('debtEntriesList');
+      $('debtPaidList')?.remove();
       listEl.className = detail || !filtered.length ? '' : 'rounded-2xl bg-white dark:bg-white/5 px-3 shadow-sm divide-y divide-black/5 dark:divide-white/10';
       if (!detail) filtered.sort((x, y) => getDebtEntryStats(x).isPaid - getDebtEntryStats(y).isPaid || isLate(y) - isLate(x) || (nextDue(x) || '9999').localeCompare(nextDue(y) || '9999'));
       if (filtered.length === 0) {
@@ -1946,6 +1997,7 @@ Total sisa: ${formatRupiah(remaining)}`;
           const entry = draftNote.debtEntries.find(e => e.id === inp.dataset.debtCicil);
           if (!entry) return;
           entry.cicil = inp.checked;
+          entry.cicilAsked = true;
           autoSaveCurrentNote();
         };
       });
@@ -2034,7 +2086,11 @@ Total sisa: ${formatRupiah(remaining)}`;
         btn.onclick = () => { debtEditMode = true; renderDebtEditor(); };
       });
       listEl.querySelectorAll('[data-debt-edit-done]').forEach(btn => {
-        btn.onclick = () => { debtEditMode = false; autoSaveCurrentNote(); renderDebtEditor(); };
+        btn.onclick = () => {
+          const done = () => { debtEditMode = false; autoSaveCurrentNote(); renderDebtEditor(); };
+          const e = draftNote.debtEntries.find(x => x.id === expandedDebtId);
+          needCicil(e) ? askCicil(e, done) : done();
+        };
       });
 
       listEl.querySelectorAll('[data-debt-del]').forEach(btn => {
@@ -2052,6 +2108,20 @@ Total sisa: ${formatRupiah(remaining)}`;
         };
       });
 
+      if (!detail) {
+        const paid = [...listEl.querySelectorAll('[data-debt-toggle]')].filter(b => getDebtEntryStats(draftNote.debtEntries.find(e => e.id === b.dataset.debtToggle)).isPaid);
+        if (paid.length) {
+          const wrap = document.createElement('div');
+          wrap.id = 'debtPaidList';
+          wrap.innerHTML = `<p class="text-xs font-bold opacity-50 px-1 mt-4 mb-1">Lunas (${paid.length})</p><div class="rounded-2xl bg-white dark:bg-white/5 px-3 shadow-sm divide-y divide-black/5 dark:divide-white/10"></div>`;
+          paid.forEach(b => wrap.lastElementChild.appendChild(b));
+          $('debtAddEntryBtn').after(wrap);
+          if (!listEl.children.length) listEl.className = '';
+        }
+      } else {
+        const e = detail;
+        if (!newDebtIds.has(e.id) && !debtEditMode && needCicil(e)) askCicil(e, () => { autoSaveCurrentNote(); renderDebtEditor(); });
+      }
       if (window.lucide) lucide.createIcons();
     }
 
@@ -2076,6 +2146,7 @@ Total sisa: ${formatRupiah(remaining)}`;
       const newId = 'd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
       draftNote.debtEntries.push({ id: newId, name: '', amount: 0, note: '', payments: [] });
       newDebtId = newId;
+      newDebtIds.add(newId);
       debtSearchOpen = false;
       expandedDebtId = newId;
       debtFilterState = 'all';
@@ -2332,6 +2403,8 @@ Total sisa: ${formatRupiah(remaining)}`;
     function closeNoteModal(skipAutoSave = false) {
       if (!skipAutoSave) {
         if (hasPendingPay()) return askPendingPay(() => closeNoteModal());
+        const ask = draftNote?.type === 'debt' && (draftNote.debtEntries || []).find(e => newDebtIds.has(e.id) && needCicil(e));
+        if (ask) return askCicil(ask, () => closeNoteModal());
         lastSavedId = null;
         const saved = autoSaveCurrentNote();
         if (saved && lastSavedId) { const id = lastSavedId; setTimeout(() => autoMeta(id), 0); }
